@@ -36,6 +36,8 @@ namespace SnowSim.Core.World
         /// <summary>1 = modest, 2 = typical, 3 = upscale: sets price and expectations.</summary>
         public int ValueTier;
         public Float2 DoorPosition;
+        /// <summary>Rival company serving this property now (-1 = nobody / the player).</summary>
+        public sbyte Incumbent = -1;
         public readonly List<HazardPlacement> Hazards = new List<HazardPlacement>();
     }
 

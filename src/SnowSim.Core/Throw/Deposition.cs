@@ -8,6 +8,9 @@ namespace SnowSim.Core.Throw
     {
         public const int Kinds = 32;
         public readonly float[] ByFeature = new float[Kinds];
+        /// <summary>Per-cell World.ZoneClass of the job being graded (optional). When set, ByZone is filled.</summary>
+        public byte[]? Zones;
+        public readonly float[] ByZone = new float[8];
         /// <summary>Snow that landed on solid obstacles (car, house wall, mailbox).</summary>
         public float OnSolidKg;
         /// <summary>Snow that left the simulated area.</summary>
@@ -17,6 +20,7 @@ namespace SnowSim.Core.Throw
         public void Clear()
         {
             System.Array.Clear(ByFeature, 0, Kinds);
+            System.Array.Clear(ByZone, 0, ByZone.Length);
             OnSolidKg = OffGridKg = TotalKg = 0f;
         }
     }
@@ -88,6 +92,7 @@ namespace SnowSim.Core.Throw
             if (g.Solid[i] != 0) tally.OnSolidKg += kg;
             byte f = g.Feature[i];
             if (f < LandingTally.Kinds) tally.ByFeature[f] += kg;
+            if (tally.Zones != null && tally.Zones[i] < tally.ByZone.Length) tally.ByZone[tally.Zones[i]] += kg;
         }
     }
 }

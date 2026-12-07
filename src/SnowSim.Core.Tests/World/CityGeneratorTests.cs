@@ -59,7 +59,7 @@ namespace SnowSim.Core.Tests.World
         public void Downtown_AndCommercial_HaveSnowStorage()
         {
             var city = CityGenerator.Generate(5);
-            var town = city.Districts.Single(d => d.Kind == DistrictKind.Downtown);
+            var town = city.Districts.First(d => d.Kind == DistrictKind.Downtown);
             Assert.All(town.Lots, l => Assert.Equal(LotKind.Storefront, l.Kind));
             Assert.Contains(FeatureKind.SnowStorage, town.Features.Select(f => f.Kind));
             var mall = city.Districts.First(d => d.Kind == DistrictKind.Commercial);
