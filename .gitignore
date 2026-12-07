@@ -71,3 +71,12 @@ Thumbs.db
 !/unity/Assets/ThirdParty/manifest.json.meta
 !/unity/Assets/ThirdParty/**/*.license.txt
 !/unity/Assets/ThirdParty/**/*.license.txt.meta
+
+# Python bytecode
+__pycache__/
+*.pyc
+
+# Claude-built machine exports (regenerated from art/machines/); keep only the READMEs
+/unity/Assets/Art/Models/Machines/**
+!/unity/Assets/Art/Models/Machines/**/
+!/unity/Assets/Art/Models/Machines/**/README*.md
