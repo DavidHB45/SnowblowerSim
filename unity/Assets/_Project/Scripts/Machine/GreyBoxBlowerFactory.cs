@@ -26,7 +26,7 @@ namespace SnowSim.Machine
         const float WheelWidth = 0.05f;
         const float TubeDiameter = 0.025f;
 
-        public static GameObject Create() => Create(BlowerGeometry.SingleStage22);
+        public static GameObject Create() => Create(BlowerGeometry.WSnow18D);
 
         public static GameObject Create(BlowerGeometry g)
         {
