@@ -20,6 +20,10 @@ namespace SnowSim.Core.Maths
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static float Min(float a, float b) => a < b ? a : b;
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static int Max(int a, int b) => a > b ? a : b;
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static int Min(int a, int b) => a < b ? a : b;
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static float Abs(float a) => a < 0f ? -a : a;
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static float Lerp(float a, float b, float t) => a + (b - a) * t;
