@@ -108,7 +108,7 @@ namespace SnowSim.Core.Snow
         /// </summary>
         public static float CuttingEnergy(float density, float stageEfficiency)
         {
-            float e = 150f * M.Pow(M.Max(density, 50f) / 100f, 1.5f);
+            float e = 120f * M.Pow(M.Max(density, 50f) / 100f, 1.3f);
             return e / M.Max(stageEfficiency, 0.1f);
         }
     }
