@@ -25,6 +25,10 @@ namespace SnowSim.Core.Sim
 
             float grip = SurfaceGrip(g, rig.Pose);
             var drive = MachineDynamics.Drive(s, input.DriveSpeed, rig.DepthAhead, rig.DensityAhead, 0f, grip);
+            // A machine that isn't eating snow can't be shoved through a deep bank: it just piles up.
+            bool eating = input.IntakeEngaged && rig.State.EngineOn && MachineDynamics.HousingSpace(rig.State, s) > 0.5f;
+            if (!eating && drive.GroundSpeed > 0f && DepthAt(g, rig.Pose.ToWorld(0f, s.HousingDepth + 0.1f)) > 0.6f * s.IntakeHeight)
+                drive.GroundSpeed = 0f;
             rig.Pose = rig.Pose.Advance(drive.GroundSpeed * dt);
             rig.LastGroundSpeed = drive.GroundSpeed;
             rig.LastSlipping = drive.Slipping;
@@ -102,6 +106,12 @@ namespace SnowSim.Core.Sim
         {
             g.WorldToCell(p, out int x, out int y);
             if (g.InBounds(x, y)) g.Compact(g.Index(x, y), pressure);
+        }
+
+        public static float DepthAt(SnowGrid g, Float2 p)
+        {
+            g.WorldToCell(p, out int x, out int y);
+            return g.InBounds(x, y) ? g.Depth[g.Index(x, y)] : 0f;
         }
 
         public static float GroundAt(SnowGrid g, Float2 p)

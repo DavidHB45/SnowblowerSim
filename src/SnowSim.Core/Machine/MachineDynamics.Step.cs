@@ -1,4 +1,5 @@
 using SnowSim.Core.Maths;
+using SnowSim.Core.Snow;
 
 namespace SnowSim.Core.Machine
 {
@@ -27,9 +28,10 @@ namespace SnowSim.Core.Machine
             var o = new ThrowOutput();
             if (!st.EngineOn || dt <= 0f) return o;
 
+            // Fresh intake sets the load; a backlog in the housing is worked off at whatever rate
+            // the power allows (below), so it slows the throw but doesn't by itself stall the engine.
             float massIn = intakeKg / dt;
-            float feed = (st.HousingKg + intakeKg) / dt;
-            float target = SteadyRpm(s, feed, density, drive.ResistanceN, drive.GroundSpeed);
+            float target = SteadyRpm(s, massIn, density, drive.ResistanceN, drive.GroundSpeed);
             // A packed-full housing still being shoved into snow chokes the rotor.
             bool choked = st.HousingKg >= 0.98f * s.HousingCapacityKg && drive.SnowAhead && drive.GroundSpeed > 0.05f;
             if (choked) target *= 0.3f;
@@ -43,7 +45,7 @@ namespace SnowSim.Core.Machine
                 return o;
             }
 
-            float capacity = ImpellerCapacity(s, st.Rpm);
+            float capacity = M.Min(ImpellerCapacity(s, st.Rpm), PowerLimitedRate(s, density, st.Rpm, drive));
             st.HousingKg += intakeKg;
             if (st.Clog < 1f)
             {
@@ -61,6 +63,15 @@ namespace SnowSim.Core.Machine
             st.HoursRun += dt / 3600f;
             if (st.FuelL <= 0f) { st.FuelL = 0f; st.EngineOn = false; st.Rpm = 0f; }
             return o;
+        }
+
+        /// <summary>Snow (kg/s) the engine can cut and throw at this rpm with what's left after driving and idle.</summary>
+        public static float PowerLimitedRate(in MachineStats s, float density, float rpm, in DriveResult drive)
+        {
+            float spare = AvailablePower(s, rpm) - s.IdlePowerW - (s.Drive == DriveType.PaddleAssist ? 0f : drive.ResistanceN * M.Abs(drive.GroundSpeed));
+            float v = s.ExitSpeed * rpm;
+            float perKg = SnowFormulas.CuttingEnergy(density, s.StageEfficiency) + v * v / (2f * ThrowEfficiency);
+            return M.Max(0f, spare) / perKg;
         }
 
         /// <summary>

@@ -33,6 +33,9 @@ namespace SnowSim.Core.Gameplay
             return M.Lerp(0.5f, 2f, M.Clamp01(c / 0.60f));
         }
 
+        /// <summary>Stray spray nobody minds: a fixed amount or 7% of what was thrown, whichever is more.</summary>
+        public static float StrayAllowance(in JobMeasure m, float fixedKg) => M.Max(fixedKg, 0.07f * m.ThrownKg);
+
         public static float LatenessPenalty(float minutesLate) =>
             minutesLate <= 0f ? 0f : minutesLate <= 60f ? 1f : minutesLate <= 180f ? 2f : 3.5f;
 
@@ -43,8 +46,8 @@ namespace SnowSim.Core.Gameplay
             s += 0.25f * c.Pickiness * M.Clamp01((m.BareFraction - 0.6f) / 0.4f);
             s -= 1.5f * m.SlickFraction * (0.5f + c.Pickiness);
             if (m.ApronCells > 0 && m.ApronFraction < 0.8f) s -= 1f;
-            if (m.StreetKg > 50f) s -= 0.5f;
-            if (m.NeighborKg > 30f) s -= 0.75f;
+            if (m.StreetKg > StrayAllowance(m, 50f)) s -= 0.5f;
+            if (m.NeighborKg > StrayAllowance(m, 30f)) s -= 0.75f;
             if (m.OnBedsKg > 100f) s -= 0.5f * c.Pickiness;
             if (m.OnCarsKg > 5f) s -= 1f;
             if (m.OnBuildingsKg > 20f) s -= 0.5f;
@@ -52,8 +55,8 @@ namespace SnowSim.Core.Gameplay
             s -= LatenessPenalty(m.MinutesLate);
             s = (float)System.Math.Round(M.Clamp(s, 0f, 5f) * 2f) / 2f;
 
-            var g = new JobGrade { Stars = s, NeighborComplaint = m.NeighborKg > 30f, Note = "" };
-            if (m.StreetKg > 200f) { g.Fines = StreetFine; g.Note += "Ticketed for snow in the road. "; }
+            var g = new JobGrade { Stars = s, NeighborComplaint = m.NeighborKg > StrayAllowance(m, 30f), Note = "" };
+            if (m.StreetKg > M.Max(200f, 0.15f * m.ThrownKg)) { g.Fines = StreetFine; g.Note += "Ticketed for snow in the road. "; }
             if (m.DamageHits > 0) { g.DamageClaims = m.DamageHits * (rng.Chance(0.5f) ? CarStoneClaim : WindowStoneClaim); g.Note += "Stone damage claim. "; }
 
             if (c.Contract != ContractType.Seasonal)

@@ -26,6 +26,8 @@ namespace SnowSim.Core.Gameplay
         public float MinutesLate;
         /// <summary>Must-clear parts the machine could not reach (fit trap), as a fraction.</summary>
         public float UnreachableFraction;
+        /// <summary>All snow thrown on the job (kg); sets how much stray spray is forgivable.</summary>
+        public float ThrownKg;
 
         public float Coverage => MustClearCells == 0 ? 1f : ClearedCells / (float)MustClearCells;
         public float BareFraction => MustClearCells == 0 ? 1f : BareCells / (float)MustClearCells;
@@ -58,6 +60,7 @@ namespace SnowSim.Core.Gameplay
             float noThrow = tally.Zones != null ? tally.ByZone[(int)ZoneClass.NoThrow] : 0f;
             m.NeighborKg = noThrow > 0f ? System.Math.Max(0f, noThrow - m.StreetKg - m.OnCarsKg - m.OnBuildingsKg) : 0f;
             m.OnBedsKg = tally.ByFeature[(int)FeatureKind.GardenBed] + tally.ByFeature[(int)FeatureKind.Shrub];
+            m.ThrownKg = tally.TotalKg;
             return m;
         }
     }
