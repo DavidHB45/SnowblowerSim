@@ -97,6 +97,40 @@ Repo-wide. Claude Code must follow these in every phase:
 - **Editor LOCAL STEP menus:** *SnowSim/Apply Project Settings* (Input System (New), Linear,
   Environment layer), *SnowSim/Apply Build Settings* (creates/wires Boot.unity, scene 0).
 
+### C1: core simulation (pure C#, `src/SnowSim.Core`; design notes in `docs/design/core-sim.md`)
+- **Snow grid** (`Snow/SnowGrid`): cells 0.10 m, index `y*Width+x`, x→+X, y→+Z. Conserved quantity
+  is `Swe` (kg/m²); `Depth` (m) carries density. Per-cell `Ground`, `Solid`, `Surface`
+  (`World.SurfaceType`), `Feature` (`World.FeatureKind`), `Lot`. Cleared = depth ≤ 1.5 cm
+  (`ClearDepth`), bare ≤ 4 mm, packed ≥ 400 kg/m³.
+- **Kernels are two-pass gathers** (`SlumpKernel`, `DriftKernel`): pass 1 per-cell outflow/scale,
+  pass 2 per-cell net change. Each cell writes only itself → maps 1:1 to two `IJobParallelFor`s; the
+  `SnowGrid.Step*` loops are the reference. Kernels take `ReadOnlySpan`/`Span` + index (wrap
+  NativeArrays with `AsReadOnlySpan()`/`AsSpan()`). Mass is conserved except open grid edges and
+  melt.
+- **Formulas** (`SnowFormulas`): new-snow density Hedstrom–Pomeroy + CROCUS wind term; Anderson
+  settlement; degree-day melt; pressure compaction; repose 30–65°; drift threshold/flux (cubic).
+- **Machines** (`Data/MachineCatalog`): one `MachineSpec` per `MachineRoster` entry, same ids and
+  order (a test enforces it). Class/drive enums are the roster's (`Data.MachineClass`,
+  `Data.MachineDrive`). `ExitSpeed` is calibrated so `ThrowModel.NominalRange` (150 kg/m³, −6 °C,
+  45°) = 72–88% of the published max throw. `SpecResolver.Resolve(spec, upgrades, hoursSinceService)`
+  → blittable `MachineStats` for Burst. Starter = `MachineCatalog.Starter` (WSnow18D, electric).
+- **Machine tick order** (`Sim/MachineTick.Run`): chute/deflector slew → drive (traction, slip,
+  deep-bank block) → intake sweep (housing footprint, collapse height 1.6× intake) → engine step
+  (governed rpm from fresh intake; housing backlog drains at power-limited rate; choked housing +
+  pushing → stall) → throw (drag ballistics + wind) → Gaussian landing splat → wheel/boot packing.
+  Unity must keep this order.
+- **Throw aim** (`Sim/ThrowPlanner`): `Predict` = landing preview; `BestAim` = aim assist (scores
+  the spray footprint by job zone). Bot operator (`Sim/BotOperator`) is the reference AI.
+- **World** (`World/*`): `CityGenerator.Generate(seed)` is deterministic (PCG32 `Maths.Rng`).
+  District-local meters, streets run along X at y = 0. Job zones come from
+  `ZoneMap.Classify(feature, ownLot, package)`; public sidewalk/apron segments carry the adjacent
+  lot's id. `PlowPass.Apply` leaves the windrow across aprons.
+- **Career** (`Career/*`, `Gameplay/*`): `NewGame.Create(seed)`; settle player jobs with
+  `Settlement.SettleJob` from a `JobMeasure.From(grid, zones, lotId, tally)`; crew jobs from
+  `CrewSim.Resolve`; `Settlement.CloseStorm` advances the calendar and tiers. Tuning lives in the
+  catalog/table classes; the five-season `EconomyAuditTests` is the difficulty gate — rerun it
+  after any economy change.
+
 ---
 
 ## Repo layout
