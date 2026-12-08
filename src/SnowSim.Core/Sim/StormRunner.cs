@@ -1,3 +1,4 @@
+using SnowSim.Core.Data;
 using SnowSim.Core.Maths;
 using SnowSim.Core.Snow;
 using SnowSim.Core.Weather;
@@ -12,40 +13,35 @@ namespace SnowSim.Core.Sim
     public sealed class StormRunner
     {
         public readonly Storm Storm;
+        public readonly StormSchedule Schedule;
         private readonly SnowGrid _g;
-        private readonly System.Collections.Generic.List<float> _plow;
-        private int _nextPlow;
-        public float Hours { get; private set; }
+        public float Hours => Schedule.Hours;
         public int PlowPasses { get; private set; }
 
         public StormRunner(SnowGrid g, Storm storm)
         {
             _g = g;
             Storm = storm;
-            _plow = storm.PlowTimes();
+            Schedule = new StormSchedule(storm, StormCadence.EveryStep);
         }
 
-        public Conditions ConditionsNow => new Conditions { AirTempC = Storm.TempAt(Hours), Wind = Storm.WindAt(Hours) };
+        public Conditions ConditionsNow => Schedule.ConditionsNow;
 
         /// <summary>Advance by dtHours (use ≤ 0.25 h steps for stable drifting).</summary>
-        public void Advance(float dtHours)
+        public void Advance(float dtHours) => PlowPasses += Run(_g, Schedule.AdvanceHours(dtHours));
+
+        /// <summary>
+        /// Apply one scheduled frame to a grid in the reference order: snowfall → settle/melt →
+        /// drift sub-steps → slump → plow passes. Unity's SnowWorld runs the same steps as jobs.
+        /// </summary>
+        public static int Run(SnowGrid g, in StormFrame f)
         {
-            float dt = dtHours * 3600f;
-            float t = Storm.TempAt(Hours);
-            Float2 wind = Storm.WindAt(Hours);
-            float precip = Storm.PrecipRate(Hours + 0.5f * dtHours) / 3600f; // mm/h → kg/m²/s
-            _g.StepSnowfall(precip, t, Float2.Length(wind), dt);
-            _g.StepSettleAndMelt(t, dt);
-            int sub = (int)System.Math.Ceiling(dt / 300f);
-            for (int k = 0; k < sub; k++) _g.StepDrift(wind, M.Min(t, 0f), dt / sub);
-            _g.StepSlump(M.Min(t, 0f), 2);
-            Hours += dtHours;
-            while (_nextPlow < _plow.Count && _plow[_nextPlow] <= Hours)
-            {
-                PlowPass.Apply(_g);
-                PlowPasses++;
-                _nextPlow++;
-            }
+            if (f.SnowfallDue) g.StepSnowfall(f.PrecipRate, f.SnowfallTempC, f.SnowfallWindSpeed, f.SnowfallDt);
+            if (f.SettleDue) g.StepSettleAndMelt(f.SettleTempC, f.SettleDt);
+            for (int k = 0; k < f.DriftSubSteps; k++) g.StepDrift(f.DriftWind, f.DriftSnowTempC, f.DriftDt);
+            if (f.SlumpPasses > 0) g.StepSlump(f.SnowTempC, f.SlumpPasses);
+            for (int k = 0; k < f.PlowPasses; k++) PlowPass.Apply(g);
+            return f.PlowPasses;
         }
 
         /// <summary>Run until `hours` from storm start.</summary>

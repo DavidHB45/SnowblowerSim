@@ -6,7 +6,9 @@ namespace SnowSim.Core.Snow
     /// <summary>
     /// Angle-of-repose relaxation ("slump"): snow steeper than its repose angle slides to
     /// lower neighbors. Two gather passes so every cell writes only itself (race-free for
-    /// IJobParallelFor) and mass is conserved exactly:
+    /// IJobParallelFor) and mass is conserved exactly, after a per-cell tan pass:
+    ///   Pass 0 (TanRepose): tan of each cell's repose angle into a scratch array, once per
+    ///     slump pass (one double tan per cell instead of five; same values, so bit-identical).
     ///   Pass 1 (OutflowScale): how much of each cell's wanted outflow it can actually give.
     ///   Pass 2 (Apply): each cell sums what it gives and what neighbors give it.
     /// Solid cells and grid edges are walls.
@@ -24,20 +26,20 @@ namespace SnowSim.Core.Snow
             return excess > 0f ? Relax * excess : 0f;
         }
 
+        /// <summary>Pass 0 for cell i: tan of its repose angle (empty cells use powder, 100 kg/m³).</summary>
         public static float TanRepose(ReadOnlySpan<float> swe, ReadOnlySpan<float> depth, int i, float snowTempC)
         {
             float rho = depth[i] > 1e-6f ? swe[i] / depth[i] : 100f;
             return M.Tan(SnowFormulas.ReposeAngle(rho, snowTempC));
         }
 
-        /// <summary>Pass 1 for cell (x, y): writes the supply scale [0, 1] for its outflows.</summary>
-        public static float OutflowScale(ReadOnlySpan<float> swe, ReadOnlySpan<float> depth,
-            ReadOnlySpan<float> ground, ReadOnlySpan<byte> solid, int w, int h, int x, int y,
-            float cellSize, float snowTempC)
+        /// <summary>Pass 1 for cell (x, y): the supply scale [0, 1] for its outflows.</summary>
+        public static float OutflowScale(ReadOnlySpan<float> depth, ReadOnlySpan<float> ground,
+            ReadOnlySpan<byte> solid, ReadOnlySpan<float> tanRepose, int w, int h, int x, int y, float cellSize)
         {
             int i = y * w + x;
             if (solid[i] != 0 || depth[i] <= 0f) return 0f;
-            float tan = TanRepose(swe, depth, i, snowTempC);
+            float tan = tanRepose[i];
             float s = ground[i] + depth[i];
             float want = 0f;
             for (int k = 0; k < 4; k++)
@@ -53,8 +55,8 @@ namespace SnowSim.Core.Snow
         /// Pass 2 for cell (x, y): net change in swe (kg/m²) and depth (m) from all four neighbors.
         /// </summary>
         public static void Apply(ReadOnlySpan<float> swe, ReadOnlySpan<float> depth,
-            ReadOnlySpan<float> ground, ReadOnlySpan<byte> solid, ReadOnlySpan<float> scale,
-            int w, int h, int x, int y, float cellSize, float snowTempC,
+            ReadOnlySpan<float> ground, ReadOnlySpan<byte> solid, ReadOnlySpan<float> tanRepose,
+            ReadOnlySpan<float> scale, int w, int h, int x, int y, float cellSize,
             out float dSwe, out float dDepth)
         {
             dSwe = 0f;
@@ -62,7 +64,7 @@ namespace SnowSim.Core.Snow
             int i = y * w + x;
             if (solid[i] != 0) return;
             float si = ground[i] + depth[i];
-            float tanI = TanRepose(swe, depth, i, snowTempC);
+            float tanI = tanRepose[i];
             float rhoI = depth[i] > 1e-6f ? swe[i] / depth[i] : 0f;
             for (int k = 0; k < 4; k++)
             {
@@ -70,7 +72,7 @@ namespace SnowSim.Core.Snow
                 if (j < 0 || solid[j] != 0) continue;
                 float sj = ground[j] + depth[j];
                 float outD = PairFlow(si, sj, depth[i], tanI, cellSize) * scale[i];
-                float tanJ = TanRepose(swe, depth, j, snowTempC);
+                float tanJ = tanRepose[j];
                 float inD = PairFlow(sj, si, depth[j], tanJ, cellSize) * scale[j];
                 float rhoJ = depth[j] > 1e-6f ? swe[j] / depth[j] : 0f;
                 dDepth += inD - outD;

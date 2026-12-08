@@ -65,7 +65,7 @@ namespace SnowSim.Core.Snow
         public int Index(int x, int y) => y * Width + x;
         public bool InBounds(int x, int y) => x >= 0 && y >= 0 && x < Width && y < Height;
 
-        public float Density(int i) => Depth[i] > 1e-6f ? Swe[i] / Depth[i] : 0f;
+        public float Density(int i) => SnowCell.Density(Swe[i], Depth[i]);
         public float SurfaceHeight(int i) => Ground[i] + Depth[i];
 
         public Float2 CellCenter(int x, int y) =>
@@ -79,24 +79,10 @@ namespace SnowSim.Core.Snow
         }
 
         /// <summary>Add snow mass (kg/m²) at a density, keeping mass and volume consistent.</summary>
-        public void AddSnow(int i, float swe, float density)
-        {
-            if (swe <= 0f) return;
-            Swe[i] += swe;
-            Depth[i] += swe / M.Max(density, SnowFormulas.MinDensity);
-        }
+        public void AddSnow(int i, float swe, float density) => SnowCell.Add(ref Swe[i], ref Depth[i], swe, density);
 
         /// <summary>Remove up to `swe` kg/m² from the top of a cell. Returns what was removed.</summary>
-        public float RemoveSnow(int i, float swe)
-        {
-            float take = M.Min(swe, Swe[i]);
-            if (take <= 0f) return 0f;
-            float rho = Density(i);
-            Swe[i] -= take;
-            Depth[i] = Swe[i] <= 1e-6f ? 0f : M.Max(0f, Depth[i] - take / M.Max(rho, SnowFormulas.MinDensity));
-            if (Swe[i] <= 1e-6f) Swe[i] = 0f;
-            return take;
-        }
+        public float RemoveSnow(int i, float swe) => SnowCell.Remove(ref Swe[i], ref Depth[i], swe);
 
         /// <summary>Fill every non-solid cell with uniform snow (tests, level setup).</summary>
         public void FillUniform(float depth, float density)
