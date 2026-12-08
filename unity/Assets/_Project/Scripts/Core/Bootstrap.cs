@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using SnowSim.Core.App;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -13,12 +15,16 @@ namespace SnowSim.CoreRuntime
     /// Mode sources: "-mode=Game|SnowTest|ControllerTest" on the command line (read
     /// once per process), or the dev key (F9, dev builds/Editor) which cycles the
     /// mode and reloads the scene.
+    /// Scenes come from builders registered per mode (R4: SnowSim.Levels registers them with
+    /// [RuntimeInitializeOnLoadMethod]; Bootstrap never references Levels). A mode with no
+    /// builder gets the default light + 40 m ground plane.
     /// </summary>
     public sealed class Bootstrap : MonoBehaviour
     {
         public const string ContentRootName = "SceneContent";
 
         static bool s_ModeResolved;
+        static readonly Dictionary<AppMode, Action<Transform>> s_Builders = new Dictionary<AppMode, Action<Transform>>();
 
         /// <summary>Parent of everything this Bootstrap built.</summary>
         public Transform ContentRoot { get; private set; }
@@ -32,12 +38,22 @@ namespace SnowSim.CoreRuntime
             s_ModeResolved = true;
         }
 
+        /// <summary>
+        /// Register the scene builder for a mode (call at BeforeSceneLoad or later). The builder
+        /// gets the SceneContent root and builds everything, light included.
+        /// </summary>
+        public static void Register(AppMode mode, Action<Transform> builder) => s_Builders[mode] = builder;
+
+        public static bool HasBuilder(AppMode mode) => s_Builders.ContainsKey(mode);
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
-            // Enter Play Mode without domain reload keeps statics; start clean.
+            // Enter Play Mode without domain reload keeps statics; start clean. Builders
+            // re-register at BeforeSceneLoad, which runs after this.
             s_ModeResolved = false;
             Mode = AppMode.Game;
+            s_Builders.Clear();
         }
 
         void Awake()
@@ -53,13 +69,14 @@ namespace SnowSim.CoreRuntime
         {
             ContentRoot = new GameObject(ContentRootName).transform;
 
+            if (s_Builders.TryGetValue(mode, out var builder))
+            {
+                builder(ContentRoot);
+                return;
+            }
             BootstrapScene.CreateSun(ContentRoot);
-            // Modes with a SnowWorld draw their own ground (the snow surface mesh shows both).
-            if (!HasSnowWorld(mode)) BootstrapScene.CreateGround(ContentRoot);
+            BootstrapScene.CreateGround(ContentRoot);
         }
-
-        /// <summary>Modes whose scene owns a SnowWorld (and so builds no Ground plane).</summary>
-        public static bool HasSnowWorld(AppMode mode) => mode == AppMode.SnowTest;
 
         void Update()
         {

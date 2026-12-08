@@ -76,7 +76,12 @@ must land: tier 1–2 after year one, tier ≥ 3 and 40+ clients by year five, n
 
 ## What Unity has to do (next phases)
 
-Mirror `SnowGrid` in NativeArrays and run the kernels as Burst jobs; drive `MachineTick`'s
-sequence from a MonoBehaviour with physics motion; render depth to a heightfield shader;
-landing-preview decal from `ThrowPlanner.Predict`; HUD for rpm, clog, housing, clock and
-deadlines; the career screens (route, shop, leads, bids, crew, ledger).
+- ✅ **U1** Run the kernels as Burst jobs on `SnowGrid`'s own arrays (pinned zero-copy
+  NativeArray views, not a mirror), with snowfall, settle/melt and commit lifted into kernels
+  and a game clock + storm schedule driving them (`SnowWorld`).
+- ✅ **U1** Render depth to a heightfield shader (`SnowSurfaceTexture` + `SnowSurfaceMesh` +
+  `SnowSim/SnowSurface`), with falling snow and a SnowTest yard.
+- Drive `MachineTick`'s sequence from a MonoBehaviour (U2; kinematic, from Core, not physics).
+- Landing preview from `ThrowPlanner.Predict` (U3; drawn by the snow shader, not a decal).
+- HUD for rpm, clog, housing, clock and deadlines (U2–U4); the career screens (route, shop,
+  leads, bids, crew, ledger) (U5).

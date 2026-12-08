@@ -1,6 +1,8 @@
 using System.Collections;
 using NUnit.Framework;
+using SnowSim.Core.App;
 using SnowSim.CoreRuntime;
+using SnowSim.Snow;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
@@ -54,6 +56,35 @@ namespace SnowSim.Tests.PlayMode
 
             Object.Destroy(bootstrap.ContentRoot.gameObject);
             Object.Destroy(host);
+        }
+
+        // The Ground plane exists only in modes without a SnowWorld: SnowTest's registered
+        // builder (SnowSim.Levels, R4) draws ground and snow with the surface mesh instead.
+        [UnityTest]
+        public IEnumerator SnowTestMode_BuildsASnowWorld_AndNoGroundPlane()
+        {
+            Assert.IsTrue(Bootstrap.HasBuilder(AppMode.SnowTest), "SnowSim.Levels should register SnowTest");
+            Assert.IsFalse(Bootstrap.HasBuilder(AppMode.Game), "Game has no builder until U4");
+            Bootstrap.SetMode(AppMode.SnowTest);
+            var host = new GameObject("BootstrapUnderTest");
+            try
+            {
+                var bootstrap = host.AddComponent<Bootstrap>();
+                yield return null;
+                yield return null;
+                Assert.IsNull(bootstrap.ContentRoot.Find(BootstrapScene.GroundName), "no Ground plane in SnowTest");
+                var world = bootstrap.ContentRoot.GetComponentInChildren<SnowWorld>();
+                Assert.IsNotNull(world, "SnowTest builds a SnowWorld");
+                Assert.IsNotNull(world.GetComponent<SnowSurfaceTexture>());
+                Assert.IsNotNull(bootstrap.ContentRoot.Find("SnowSurface"));
+                Assert.Greater(world.Clock.GameSeconds, 0.0);
+                Object.Destroy(bootstrap.ContentRoot.gameObject);
+            }
+            finally
+            {
+                Bootstrap.SetMode(AppMode.Game);
+                Object.Destroy(host);
+            }
         }
     }
 }

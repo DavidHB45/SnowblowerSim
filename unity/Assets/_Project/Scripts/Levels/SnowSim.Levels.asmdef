@@ -2,7 +2,11 @@
     "name": "SnowSim.Levels",
     "rootNamespace": "SnowSim.Levels",
     "references": [
-        "SnowSim.Core"
+        "SnowSim.Core",
+        "SnowSim.CoreRuntime",
+        "SnowSim.Snow",
+        "Unity.InputSystem",
+        "Unity.Mathematics"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

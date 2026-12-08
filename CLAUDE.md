@@ -142,6 +142,40 @@ Repo-wide. Claude Code must follow these in every phase:
   catalog/table classes; the five-season `EconomyAuditTests` is the difficulty gate — rerun it
   after any economy change.
 
+### U1: snow on screen (`Scripts/Snow`, `Scripts/Levels`, `Shaders/`)
+- **Kernels:** every per-cell step is a public static Burst-compatible Core kernel —
+  `SnowfallKernel` (`Prepare` once, `Apply` per cell), `SettleKernel`, `CommitKernel`,
+  `SlumpKernel` (pass 0 `TanRepose` into a scratch array, then `OutflowScale`/`Apply` read it),
+  `DriftKernel`. `SnowCell.Add/Remove/Density` is the one copy of AddSnow/RemoveSnow's math.
+  `KernelBitIdentityTests` pins Core to a frozen copy of the C1 loops (bit-identical); jobs vs
+  Core is ≤ 1e-5 × max(1, |v|) per cell (Burst's double math), never tightened.
+- **Clocks:** `Data/TimeScale.GameSecondsPerRealSecond = 10`; `Sim/GameClock` (real dt → game dt,
+  pause, fast-forward, hitch clamp 0.1 s, debug ladder). `Sim/StormSchedule.Advance(gameDt)` →
+  `StormFrame` (what runs this frame) on a `Data/StormCadence`: `Realtime` = snowfall every 5
+  game-s, drift every 10 (≤ 300 s sub-steps), settle/melt every 60, slump 1 pass every frame;
+  `EveryStep` = StormRunner's coarse steps. `StormRunner.Run(grid, frame)` is the reference order.
+- **Grid in Unity: pinned, no fallback.** `PinnedGrid` pins Swe/Depth/Ground/Solid/Surface with
+  `GCHandle` and wraps them as `Allocator.None` NativeArrays with one AtomicSafetyHandle each
+  (collections checks on); Dispose releases handles, frees scratch, never disposes a view, unpins
+  last. Jobs (`SnowJobs.*.cs`) call only Core kernels; `SnowSteps.Schedule*` chains them.
+- **Frame order (`SnowWorld`, one per scene):** Update = complete jobs → `OnMainThreadTick`
+  (realDt, gameDt) → plow passes due → schedule the frame's jobs. LateUpdate
+  (`SnowSurfaceTexture`) completes them and packs the texture. Main-thread Core on the grid goes
+  through `AssertNoJobsRunning()` / `MainThreadGrid` (throws in Editor/dev builds).
+- **Height texture:** RGBAHalf W × H, texel (x, y) = cell (x, y): R ground m, G depth m,
+  B density/1000, A reserved (zones, U4); bilinear, clamp. Globals `_SnowSim_Height`,
+  `_SnowSim_GridOrigin` (x, 0, z, 0), `_SnowSim_CellSize`, `_SnowSim_GridSize` (W, H, 1/W, 1/H).
+- **Surface:** `SnowSurfaceMesh` 64 × 64-cell chunks, 16-bit, layer Environment, one vertex per
+  cell **on the cell centre** (outer ring at the grid edge; uv0 = cell, colour = bare
+  SurfaceType). `SnowSim/SnowSurface` passes: ForwardLit, ShadowCaster, DepthOnly,
+  DepthNormals; cut edges (> 5 cm step) are never smoothed. `SnowSim/SnowFlake` = falling snow.
+  Every shader in `Assets/_Project/Shaders` must be in Always Included Shaders
+  (*SnowSim/Apply Project Settings*; a test enforces it).
+- **Modes:** `Bootstrap.Register(AppMode, Action<Transform>)`; Levels registers at
+  BeforeSceneLoad; no builder → Sun + Ground. SnowTest = `SnowTestScene` (20 × 20 m yard, car,
+  curb, slope, looping windy storm, pole light). Keys: P pile, [ ] clock speed, O overlay,
+  N night, F9 mode. `PerfScale` (Tests/PlayMode) reads env → arg → 1.
+
 ---
 
 ## Repo layout
