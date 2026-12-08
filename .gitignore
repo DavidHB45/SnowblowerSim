@@ -81,3 +81,6 @@ __pycache__/
 /unity/Assets/Art/Models/Machines/**
 !/unity/Assets/Art/Models/Machines/**/
 !/unity/Assets/Art/Models/Machines/**/README*.md
+# Superseded numbered export set (removed from git in 54a7a51); never re-add
+/unity/Assets/Art/Machines/
+/unity/Assets/Art/Machines.meta
