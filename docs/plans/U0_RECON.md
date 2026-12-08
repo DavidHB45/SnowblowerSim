@@ -128,3 +128,18 @@ Only decisions the plan doesn't lock.
 5. **Shear pins.** In-storm replacement time: Core's 6 minutes (`ShearPinMinutes`) or the plan's 20 s of
    game time? And do you carry a limited pin supply bought in the shop, or is it unlimited with $12 per pin?
 6. **Starter street seed.** The same starter street every new game (fixed seed), or a new city per game?
+
+## Answers (Dave, Dec 7, 2026)
+
+Locked into `PLAYABLE_PROMPT_PLAN.md` v1.2.
+
+1. **(a)** Move the models to the gitignored `Art/Models/Machines/<roster id>/` and untrack them. CI stays
+   grey-box. This has to happen before M1 (a Prerequisite now).
+2. Every machine has stock work lights. `Accessory.LedLight` becomes a **brighter light-bar upgrade**
+   (U4: Core data for both light levels, `MachineStats.HasLight` = the upgrade).
+3. A job **opens when the client's trigger depth is on the ground** (from `Storm.SweBy(h)`, the same way
+   `PlowTimes` finds its first pass). It can't be started before then.
+4. **Keep** the deadline rule ("first deadline ≥ 1 h after the snow stops").
+5. Pin replacement takes **20 s of game time** and uses up a pin from a **limited supply bought in the
+   shop** (U3: `ShearPinMinutes` is replaced, and a pin count goes on `OwnedMachine`).
+6. **New city per game**: `NewGame.Create` gets a fresh seed each new game. Tests keep fixed seeds.
