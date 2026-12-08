@@ -77,7 +77,16 @@ Repo-wide. Claude Code must follow these in every phase:
   `SnowSim.Tests.EditMode`, `SnowSim.Tests.PlayMode`. Every one references `SnowSim.Core`.
   `SnowSim.CoreRuntime` also references `Unity.InputSystem`.
 - **Unity packages (only these added):** burst, collections, mathematics, inputsystem,
-  cinemachine 3.x, test-framework, plus the Core local package.
+  cinemachine, test-framework, render-pipelines.universal, plus the Core local package. Editor
+  is 6000.6.12f1, which bundles several of these (cinemachine/collections show as 6.6.0, builtin).
+  URP is added unpinned by `BatchSteps.AddUrpPackage` so it takes the Editor's version. ugui and
+  the two IDE packages stay from the template; every other template package was removed.
+  Editor-only tooling: `com.coplaydev.unity-mcp` (MCP for Unity, git URL `#main`), so Claude can
+  drive the open Editor (menus, tests, console) through MCP instead of Dave's screen.
+- **URP:** `Assets/_Project/Settings/SnowSim_URP.asset` (+ `SnowSim_URP_Renderer.asset`) is the
+  default pipeline and is set on every quality level by *SnowSim/Apply URP Settings*
+  (`Scripts/Editor/Urp`, asmdef `SnowSim.Editor.Urp`, compiled only when URP is installed via the
+  `SNOWSIM_URP` version define).
 - **AppMode:** `SnowSim.Core.App.AppMode { Game = 0, SnowTest = 1, ControllerTest = 2 }`.
   `AppModeParser.Parse(args)` reads the last `-mode=X` (case-insensitive name). `Bootstrap.Mode` is
   resolved once per process; F9 (dev builds/Editor, Input System) cycles modes and reloads Boot.
@@ -95,7 +104,9 @@ Repo-wide. Claude Code must follow these in every phase:
   since GameCI may not forward env into its container). Perf tests multiply their ceilings by it:
   read the env var, fall back to the arg, default 1.
 - **Editor LOCAL STEP menus:** *SnowSim/Apply Project Settings* (Input System (New), Linear,
-  Environment layer), *SnowSim/Apply Build Settings* (creates/wires Boot.unity, scene 0).
+  Environment layer), *SnowSim/Apply Build Settings* (creates/wires Boot.unity, scene 0),
+  *SnowSim/Apply URP Settings*. Command-line versions: `SnowSim.Editor.BatchSteps`
+  (`AddUrpPackage`, `P0Setup`) and `SnowSim.Editor.Urp.UrpSettingsApplier.Apply`.
 
 ### C1: core simulation (pure C#, `src/SnowSim.Core`; design notes in `docs/design/core-sim.md`)
 - **Snow grid** (`Snow/SnowGrid`): cells 0.10 m, index `y*Width+x`, x→+X, y→+Z. Conserved quantity
@@ -175,3 +186,7 @@ docs/asset-recon/             machine roster status, scenery shopping list, lice
 - **T2 — Unity CI wait (every [CI-GATE] STEP, after push):** `scripts/ci-wait.sh`
   Finds the latest workflow run for the current branch (`gh run list`), blocks on `gh run watch --exit-status`, and on failure prints `gh run view --log-failed`. If `gh` is not installed in the cloud container, check the same run through the GitHub MCP Actions tools (list runs for the branch → get run → failed job logs). Do not start the next STEP until the run is green.
 - **T3 — LOCAL STEP:** anything that needs the Unity Editor or a human eye (running an Editor menu item, saving a scene/prefab/settings asset, visual/feel/perf checks, downloading third-party assets). Claude writes the script, lists it in the PR under **"LOCAL STEPS for Dave"** with the exact menu item or command and what to commit afterward, and continues with what can be done without it. Dave runs it in the Editor on the phase branch and commits the result there.
+- **T3 through MCP for Unity:** with the Editor open on Dave's machine, Claude (Claude Code CLI or the Claude app via the desktop bridge) can run menu items, run EditMode/PlayMode tests and read the Console through the `unityMCP` server. Prefer this for LOCAL STEPs with no visual check.
+- **T3 from the command line (Claude Code on Dave's machine):** Dave's local Claude Code can run Unity, so a LOCAL STEP that has no visual check should also get a batch entry point (a static method in `SnowSim.Editor.BatchSteps`, or the menu method itself) that local Claude Code runs with the Editor closed:
+  `"<Unity 6000.6.12f1>/Editor/Unity.exe" -batchmode -quit -projectPath unity -executeMethod <Class.Method> -logFile -`
+  Tests: same without `-quit` and `-executeMethod`, plus `-runTests -testPlatform EditMode|PlayMode -testResults <file>.xml`. A package change needs a separate launch before code that uses it compiles. Visual, feel and performance checks stay with Dave.

@@ -1,0 +1,27 @@
+{
+    "name": "SnowSim.Editor.Urp",
+    "rootNamespace": "SnowSim.Editor.Urp",
+    "references": [
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "SNOWSIM_URP"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.render-pipelines.universal",
+            "expression": "",
+            "define": "SNOWSIM_URP"
+        }
+    ],
+    "noEngineReferences": false
+}

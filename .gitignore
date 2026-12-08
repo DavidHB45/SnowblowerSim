@@ -18,6 +18,7 @@
 /unity/*.csproj
 /unity/*.unityproj
 /unity/*.sln
+/unity/*.slnx
 /unity/*.suo
 /unity/*.tmp
 /unity/*.user
