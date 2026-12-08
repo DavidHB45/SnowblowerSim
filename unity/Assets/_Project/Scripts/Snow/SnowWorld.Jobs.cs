@@ -21,10 +21,10 @@ namespace SnowSim.Snow
         }
 
         /// <summary>
-        /// Throws in the Editor and dev builds if snow jobs may still be running. Call before any
+        /// Throws in the Editor and dev builds (collections checks on) if snow jobs may still be running. Call before any
         /// main-thread Core call on the grid (MachineTick, PlowPass, ThrowPlanner, JobMeasure).
         /// </summary>
-        [Conditional("UNITY_EDITOR"), Conditional("DEVELOPMENT_BUILD")]
+        [Conditional("UNITY_EDITOR"), Conditional("ENABLE_UNITY_COLLECTIONS_CHECKS")]
         public void AssertNoJobsRunning()
         {
             if (_jobsPending)

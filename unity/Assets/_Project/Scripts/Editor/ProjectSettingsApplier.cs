@@ -9,7 +9,8 @@ namespace SnowSim.Editor
     /// LOCAL STEP: run "SnowSim/Apply Project Settings" once in the Editor, let it
     /// restart, then commit unity/ProjectSettings/ProjectSettings.asset and TagManager.asset.
     /// Sets Active Input Handling = Input System Package (New), Color Space = Linear,
-    /// and names user layer 8 "Environment" (see SceneLayers).
+    /// names user layer 8 "Environment" (see SceneLayers), and adds every SnowSim shader to
+    /// Always Included Shaders (commit ProjectSettings/GraphicsSettings.asset too).
     /// </summary>
     public static class ProjectSettingsApplier
     {
@@ -22,6 +23,7 @@ namespace SnowSim.Editor
             bool colorChanged = ApplyColorSpace();
             bool inputChanged = ApplyInputHandling();
             ApplyLayers();
+            AlwaysIncludedShaders.Apply();
 
             AssetDatabase.SaveAssets();
             Debug.Log($"[ProjectSettingsApplier] Color space: {PlayerSettings.colorSpace} " +

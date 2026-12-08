@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.InteropServices;
 using SnowSim.Core.Snow;
 using Unity.Collections;
 using Unity.Collections.LowLevel.Unsafe;
@@ -27,7 +28,7 @@ namespace SnowSim.Snow
         // Job scratch (owned, persistent).
         public NativeArray<float> Tan, Scale, Qx, Qy, DSwe, DDepth;
 
-        private readonly ulong[] _pins = new ulong[5];
+        private readonly GCHandle[] _pins = new GCHandle[5];
 #if ENABLE_UNITY_COLLECTIONS_CHECKS
         private readonly AtomicSafetyHandle[] _safety = new AtomicSafetyHandle[5];
 #endif
@@ -55,7 +56,8 @@ namespace SnowSim.Snow
 
         private NativeArray<T> View<T>(T[] array, int slot) where T : unmanaged
         {
-            void* ptr = UnsafeUtility.PinGCArrayAndGetDataAddress(array, out _pins[slot]);
+            _pins[slot] = GCHandle.Alloc(array, GCHandleType.Pinned);
+            void* ptr = (void*)_pins[slot].AddrOfPinnedObject();
             var view = NativeArrayUnsafeUtility.ConvertExistingDataToNativeArray<T>(ptr, array.Length, Allocator.None);
 #if ENABLE_UNITY_COLLECTIONS_CHECKS
             _safety[slot] = AtomicSafetyHandle.Create();
@@ -91,7 +93,7 @@ namespace SnowSim.Snow
             Ground = default;
             Solid = default;
             Surface = default;
-            for (int k = 0; k < _pins.Length; k++) UnsafeUtility.ReleaseGCObject(_pins[k]);
+            for (int k = 0; k < _pins.Length; k++) if (_pins[k].IsAllocated) _pins[k].Free();
         }
 
         private static void DisposeScratch(ref NativeArray<float> a)

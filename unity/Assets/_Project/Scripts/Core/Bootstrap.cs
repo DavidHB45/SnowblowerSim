@@ -53,10 +53,13 @@ namespace SnowSim.CoreRuntime
         {
             ContentRoot = new GameObject(ContentRootName).transform;
 
-            // All modes share light + ground for now; later phases branch on mode here.
             BootstrapScene.CreateSun(ContentRoot);
-            BootstrapScene.CreateGround(ContentRoot);
+            // Modes with a SnowWorld draw their own ground (the snow surface mesh shows both).
+            if (!HasSnowWorld(mode)) BootstrapScene.CreateGround(ContentRoot);
         }
+
+        /// <summary>Modes whose scene owns a SnowWorld (and so builds no Ground plane).</summary>
+        public static bool HasSnowWorld(AppMode mode) => mode == AppMode.SnowTest;
 
         void Update()
         {
