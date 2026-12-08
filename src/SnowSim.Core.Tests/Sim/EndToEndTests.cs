@@ -45,7 +45,7 @@ namespace SnowSim.Core.Tests.Sim
                 if (g.Feature[i] == (byte)FeatureKind.Apron && g.Lot[i] == lot.Id && g.Density(i) > 300f) windrow++;
             Assert.True(windrow > 20, "the plow left a ridge across the apron");
 
-            var rig = new MachineRig(MachineCatalog.Squall22, default, 0f, default, 5);
+            var rig = new MachineRig(MachineCatalog.Toro38475, default, 0f, default, 5);
             rig.Tally.Zones = zones;
             double before = g.TotalMass();
             float seconds = BotOperator.ClearRect(g, zones, rig, area, 0.05f, 3600f, null, run.ConditionsNow);

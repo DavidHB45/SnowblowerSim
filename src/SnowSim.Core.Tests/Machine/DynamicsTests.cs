@@ -12,7 +12,7 @@ namespace SnowSim.Core.Tests.Machine
         [Fact]
         public void LightLoad_HoldsRatedRpm_HeavyLoadSags_HugeLoadStalls()
         {
-            var s = S(MachineCatalog.Summit28);
+            var s = S(MachineCatalog.Toro39961);
             Assert.Equal(1f, MachineDynamics.SteadyRpm(s, 3f, 120f, 100f, 0.5f), 3);
             float sag = MachineDynamics.SteadyRpm(s, 18f, 200f, 200f, 0.6f);
             float sagMore = MachineDynamics.SteadyRpm(s, 35f, 200f, 200f, 0.6f);
@@ -25,7 +25,7 @@ namespace SnowSim.Core.Tests.Machine
         public void BogSpeed_FootOfSnow_TwoStageAboutOneMph()
         {
             // Fastest walk into 30 cm of settled snow that keeps the engine above 85% rpm.
-            var s = S(MachineCatalog.Summit28);
+            var s = S(MachineCatalog.Toro39961);
             float best = 0f;
             for (float v = 0.05f; v < 3f; v += 0.01f)
             {
@@ -39,8 +39,8 @@ namespace SnowSim.Core.Tests.Machine
         [Fact]
         public void Tracks_GripWhereWheelsSpin()
         {
-            var wheels = S(MachineCatalog.Ridge26);
-            var tracks = S(MachineCatalog.Glacier30);
+            var wheels = S(MachineCatalog.Toro39961);
+            var tracks = S(MachineCatalog.HondaHss1332);
             var w = MachineDynamics.Drive(wheels, wheels.MaxGroundSpeed, 0.35f, 250f, 0f, 0.6f);
             var t = MachineDynamics.Drive(tracks, tracks.MaxGroundSpeed, 0.35f, 250f, 0f, 0.6f);
             Assert.True(w.Slipping);
@@ -50,27 +50,27 @@ namespace SnowSim.Core.Tests.Machine
         [Fact]
         public void Uphill_AddsResistance()
         {
-            var s = S(MachineCatalog.Drift24);
+            var s = S(MachineCatalog.Ariens920036);
             Assert.True(MachineDynamics.Resistance(s, 0.1f, 150f, 0.1f) > MachineDynamics.Resistance(s, 0.1f, 150f, 0f) + 50f);
         }
 
         [Fact]
         public void Clog_WetSnowNearFreezingWhenLugging_NotColdPowder()
         {
-            var s = S(MachineCatalog.Drift24);
+            var s = S(MachineCatalog.Ariens920036);
             float wetSlow = MachineDynamics.ClogRate(s, 10f, 10f, 350f, 0f, 0.6f * s.ExitSpeed, 0.6f);
             float wetFast = MachineDynamics.ClogRate(s, 10f, 10f, 350f, 0f, s.ExitSpeed, 1f);
             float powder = MachineDynamics.ClogRate(s, 10f, 10f, 90f, -10f, 0.6f * s.ExitSpeed, 0.6f);
             Assert.True(wetSlow > 3f * wetFast);
             Assert.True(powder <= 0f);
-            var chute3 = SpecResolver.Resolve(MachineCatalog.Drift24, new UpgradeState { Chute = 3 }, 0f);
+            var chute3 = SpecResolver.Resolve(MachineCatalog.Ariens920036, new UpgradeState { Chute = 3 }, 0f);
             Assert.True(MachineDynamics.ClogRate(chute3, 10f, 10f, 350f, 0f, 0.6f * s.ExitSpeed, 0.6f) < wetSlow);
         }
 
         [Fact]
         public void Step_StallsWhenOverfed_AndRestarts()
         {
-            var s = S(MachineCatalog.Squall22);
+            var s = S(MachineCatalog.Toro38475);
             var st = MachineState.Fresh(s);
             var drive = new DriveResult { GroundSpeed = 1f, ResistanceN = 200f, SnowAhead = true };
             for (int i = 0; i < 500 && st.EngineOn; i++)
@@ -82,7 +82,7 @@ namespace SnowSim.Core.Tests.Machine
         [Fact]
         public void Step_ThrowsWhatItTakes_AtLightLoad()
         {
-            var s = S(MachineCatalog.Drift24);
+            var s = S(MachineCatalog.Ariens920036);
             var st = MachineState.Fresh(s);
             float thrown = 0f;
             for (int i = 0; i < 200; i++) thrown += MachineDynamics.Step(ref st, s, 0.1f, 150f, -5f, default, 0.02f).ThrownKg;
@@ -93,7 +93,7 @@ namespace SnowSim.Core.Tests.Machine
         [Fact]
         public void ClearClog_OnlyWithIntakeDisengaged()
         {
-            var s = S(MachineCatalog.Drift24);
+            var s = S(MachineCatalog.Ariens920036);
             var st = MachineState.Fresh(s);
             st.Clog = 1f;
             Assert.False(MachineDynamics.ClearClog(ref st, s, true, 1f));

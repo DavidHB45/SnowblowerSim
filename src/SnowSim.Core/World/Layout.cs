@@ -4,7 +4,7 @@ using SnowSim.Core.Maths;
 
 namespace SnowSim.Core.World
 {
-    public enum DistrictKind : byte { Suburban, Hillside, Downtown, Commercial }
+    public enum DistrictKind : byte { Suburban, Hillside, Downtown, Commercial, Airport }
     public enum LotKind : byte { Residential, Storefront, Commercial }
 
     public struct HazardPlacement

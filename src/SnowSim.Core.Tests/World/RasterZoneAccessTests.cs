@@ -70,11 +70,11 @@ namespace SnowSim.Core.Tests.World
         public void Access_FitTrap()
         {
             var lot = new Lot { Kind = LotKind.Residential, WalkWidth = 1.0f, HasSidePath = true, GateWidth = 0.85f, DrivewayWidth = 3f, DrivewaySurface = SurfaceType.Gravel };
-            var small = Access.Check(lot, MachineCatalog.Squall22, false);
+            var small = Access.Check(lot, MachineCatalog.Toro38475, false);
             Assert.True(small.Walks && small.SidePath && small.ThrowsStones);
-            var two = Access.Check(lot, MachineCatalog.Summit28, true);
+            var two = Access.Check(lot, MachineCatalog.HondaHss1332, true); // 0.88 m: too wide for an 0.85 m gate
             Assert.True(two.Walks && !two.SidePath && !two.ThrowsStones);
-            var tractor = Access.Check(lot, MachineCatalog.Ranchhand50, true);
+            var tractor = Access.Check(lot, MachineCatalog.Mammoth36, true);
             Assert.True(tractor.Driveway && !tractor.Walks);
             Assert.False(tractor.CanDoAll(ServicePackage.DrivewayAndWalks));
             Assert.True(tractor.CanDoAll(ServicePackage.Driveway));

@@ -88,7 +88,7 @@ namespace SnowSim.Core.Tests.Career
             if (Co.Tier >= 3 && clients > 18 * (1 + Co.Crew.Count) && Co.Cash > 3000f)
             {
                 var e = Co.Hire(ref _rng);
-                if (e != null && Co.Fleet.Count < Co.Crew.Count + 1) Co.BuyMachine(MachineCatalog.Drift24);
+                if (e != null && Co.Fleet.Count < Co.Crew.Count + 1) Co.BuyMachine(MachineCatalog.Ariens920036);
             }
             var owner = BestWalkBehind();
             if (Co.Cash > 4000f) Co.BuyUpgrade(owner, UpgradeTrack.Engine);
@@ -103,8 +103,8 @@ namespace SnowSim.Core.Tests.Career
 
         private void Bid()
         {
-            if (Co.Fleet.All(m => m.Spec.Price < MachineCatalog.Tundra36.Price) && Co.Cash > MachineCatalog.Tundra36.Price + 3000f)
-                Co.BuyMachine(MachineCatalog.Tundra36);
+            if (Co.Fleet.All(m => m.Spec.Price < MachineCatalog.HondaHsm1336i.Price) && Co.Cash > MachineCatalog.HondaHsm1336i.Price + 3000f)
+                Co.BuyMachine(MachineCatalog.HondaHsm1336i);
             foreach (var r in Bidding.Requests(Co, ref _rng)) Bidding.Submit(Co, r, r.RivalBest * 0.97f, ref _rng);
         }
     }

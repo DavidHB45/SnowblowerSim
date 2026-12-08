@@ -1,3 +1,4 @@
+using SnowSim.Core.Data;
 using SnowSim.Core.Maths;
 using SnowSim.Core.Snow;
 
@@ -68,7 +69,7 @@ namespace SnowSim.Core.Machine
         /// <summary>Snow (kg/s) the engine can cut and throw at this rpm with what's left after driving and idle.</summary>
         public static float PowerLimitedRate(in MachineStats s, float density, float rpm, in DriveResult drive)
         {
-            float spare = AvailablePower(s, rpm) - s.IdlePowerW - (s.Drive == DriveType.PaddleAssist ? 0f : drive.ResistanceN * M.Abs(drive.GroundSpeed));
+            float spare = AvailablePower(s, rpm) - s.IdlePowerW - (s.Drive == MachineDrive.Push || s.HybridDrive ? 0f : drive.ResistanceN * M.Abs(drive.GroundSpeed));
             float v = s.ExitSpeed * rpm;
             float perKg = SnowFormulas.CuttingEnergy(density, s.StageEfficiency) + v * v / (2f * ThrowEfficiency);
             return M.Max(0f, spare) / perKg;

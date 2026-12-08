@@ -1,3 +1,4 @@
+using SnowSim.Core.Data;
 using SnowSim.Core.Maths;
 using SnowSim.Core.Snow;
 
@@ -58,7 +59,7 @@ namespace SnowSim.Core.Machine
         /// <summary>Grip available. surfaceGrip: 1 on snow, ~0.6 on packed snow or ice.</summary>
         public static float Traction(in MachineStats s, float surfaceGrip, float gradeRad)
         {
-            if (s.Drive == DriveType.PaddleAssist) return OperatorPushN * surfaceGrip;
+            if (s.Drive == MachineDrive.Push) return OperatorPushN * surfaceGrip;
             return s.GripMu * surfaceGrip * s.MassKg * s.DrivenWeightFraction * M.G * M.Cos(gradeRad);
         }
 
@@ -83,7 +84,7 @@ namespace SnowSim.Core.Machine
             float vExit = s.ExitSpeed * rpm;
             float cut = massRate * SnowFormulas.CuttingEnergy(density, s.StageEfficiency);
             float kinetic = massRate * vExit * vExit / (2f * ThrowEfficiency);
-            float drive = s.Drive == DriveType.PaddleAssist ? 0f : resistanceN * M.Abs(groundSpeed);
+            float drive = s.Drive == MachineDrive.Push || s.HybridDrive ? 0f : resistanceN * M.Abs(groundSpeed);
             return cut + kinetic + drive + s.IdlePowerW;
         }
 

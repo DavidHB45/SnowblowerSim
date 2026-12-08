@@ -1,19 +1,27 @@
+using SnowSim.Core.Data;
+
 namespace SnowSim.Core.Machine
 {
-    public enum MachineClass : byte { SingleStage, TwoStage, TrackedTwoStage, ThreeStage, CompactTractor, SkidSteer }
-    public enum DriveType : byte { PaddleAssist, Wheels, Tracks }
-
     /// <summary>
-    /// Base specification of a machine model, SI units. Original designs (no brands), with
-    /// numbers in the range of real machines of each class. Tuning data, not behaviour.
+    /// Physics and economy numbers for one machine of Dave's roster (<see cref="MachineRoster"/>),
+    /// SI units. Width, intake height and class come from the roster's published specs; power,
+    /// exit speed, mass and price are tuning data. Id matches <see cref="MachineRosterEntry.Id"/>.
     /// </summary>
     public sealed class MachineSpec
     {
         public string Id { get; init; } = "";
         public string Name { get; init; } = "";
         public MachineClass Class { get; init; }
-        public DriveType Drive { get; init; }
+        public MachineDrive Drive { get; init; }
         public bool RideOn { get; init; }
+        /// <summary>Corded electric: no fuel, no engine stall from flooding, just a cord to manage.</summary>
+        public bool Electric { get; init; }
+        /// <summary>Electric track motors: drive power doesn't come off the blower engine.</summary>
+        public bool HybridDrive { get; init; }
+        /// <summary>Drives itself between sites on the road (airport blower).</summary>
+        public bool RoadVehicle { get; init; }
+
+        public MachineRosterEntry? Roster => MachineRoster.Find(Id);
 
         /// <summary>Cut width of the intake (m).</summary>
         public float ClearingWidth { get; init; }

@@ -18,7 +18,7 @@ namespace SnowSim.Core.Tests.Career
             var co = NewGame.Create(10);
             Assert.Equal(0, co.Tier);
             Assert.Single(co.Fleet);
-            Assert.Equal("ss22", co.Fleet[0].SpecId);
+            Assert.Equal("westinghouse-wsnow18d", co.Fleet[0].SpecId);
             Assert.Equal(3, co.ActiveClientCount);
             Assert.All(co.Clients, c => Assert.Equal(co.City.Districts[0].Name, c.District));
             Assert.InRange(co.Cash, 250f, NewGame.StartingCash);
@@ -32,9 +32,9 @@ namespace SnowSim.Core.Tests.Career
         {
             var co = NewGame.Create(10);
             co.Cash = 50000f;
-            Assert.Null(co.BuyMachine(MachineCatalog.Drift24));          // tier 1 machine
+            Assert.Null(co.BuyMachine(MachineCatalog.Ariens920036));          // tier 1 machine
             co.Tier = 1;
-            var m = co.BuyMachine(MachineCatalog.Drift24)!;
+            var m = co.BuyMachine(MachineCatalog.Ariens920036)!;
             Assert.NotNull(m);
             float before = co.Cash;
             Assert.True(co.BuyUpgrade(m, UpgradeTrack.Engine));
@@ -47,7 +47,7 @@ namespace SnowSim.Core.Tests.Career
             Assert.True(co.BuyVehicle(Vehicles.Pickup));
             Assert.True(co.BuyVehicle(Vehicles.UtilityTrailer));
             float resale = co.SellMachine(m);
-            Assert.InRange(resale, 0.6f * MachineCatalog.Drift24.Price, MachineCatalog.Drift24.Price);
+            Assert.InRange(resale, 0.6f * MachineCatalog.Ariens920036.Price, MachineCatalog.Ariens920036.Price);
         }
 
         [Fact]
@@ -61,6 +61,7 @@ namespace SnowSim.Core.Tests.Career
             Assert.True(float.IsInfinity(Transport.FromYard(far, Vehicles.None, false, false)));
             Assert.InRange(Transport.FromYard(far, Vehicles.Pickup | Vehicles.UtilityTrailer, false, false), 8f, 25f);
             Assert.True(float.IsInfinity(Transport.FromYard(far, Vehicles.Pickup | Vehicles.UtilityTrailer, true, true)));
+            Assert.InRange(Transport.FromYard(far, Vehicles.None, false, true, roadVehicle: true), 5f, 15f); // the MB4 drives itself
         }
 
         [Fact]
@@ -115,10 +116,10 @@ namespace SnowSim.Core.Tests.Career
             var req = Bidding.Requests(co, ref rng).First();
             Assert.False(Bidding.Capable(co, req));
             co.Cash = 100000f;
-            co.BuyMachine(MachineCatalog.Tundra36);
-            co.BuyMachine(MachineCatalog.Avalanche32);
+            co.BuyMachine(MachineCatalog.HondaHsm1336i);
+            co.BuyMachine(MachineCatalog.Toro38844);
             co.Hire(ref rng);
-            Assert.True(Bidding.FleetRate(co) > Productivity.AreaPerMinute(MachineCatalog.Tundra36.Let(), 0.25f, 180f));
+            Assert.True(Bidding.FleetRate(co) > Productivity.AreaPerMinute(MachineCatalog.HondaHsm1336i.Let(), 0.25f, 180f));
             Assert.True(Bidding.WinChance(req.RivalBest * 0.9f, req, 4.5f) > Bidding.WinChance(req.RivalBest * 1.1f, req, 4.5f) + 0.3f);
         }
 
@@ -128,7 +129,7 @@ namespace SnowSim.Core.Tests.Career
             var co = NewGame.Create(10);
             co.Tier = 5; co.Cash = 1e6f; co.Vehicles = Vehicles.Pickup | Vehicles.UtilityTrailer | Vehicles.EquipmentTrailer;
             var rng = new Rng(4);
-            var tractor = co.BuyMachine(MachineCatalog.Ranchhand50)!;
+            var tractor = co.BuyMachine(MachineCatalog.Mammoth36)!;
             foreach (var c in co.Clients) c.Package = ServicePackage.DrivewayAndWalks;
             var stormRng = new Rng(9);
             var storm = StormGenerator.Make(1, StormType.Moderate, 10, ref stormRng);

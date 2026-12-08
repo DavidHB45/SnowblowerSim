@@ -49,6 +49,7 @@ namespace SnowSim.Core.Career
         public static int DistrictTier(District d) => d.Kind switch
         {
             DistrictKind.Commercial => 3,
+            DistrictKind.Airport => 5,
             DistrictKind.Downtown => 2,
             DistrictKind.Hillside => 2,
             _ => d.DistanceKm <= Transport.MaxWalkKm ? 0 : 2,

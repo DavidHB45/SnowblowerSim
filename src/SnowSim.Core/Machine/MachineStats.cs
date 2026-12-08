@@ -1,3 +1,4 @@
+using SnowSim.Core.Data;
 using SnowSim.Core.Maths;
 
 namespace SnowSim.Core.Machine
@@ -8,7 +9,7 @@ namespace SnowSim.Core.Machine
     /// </summary>
     public struct MachineStats
     {
-        public DriveType Drive;
+        public MachineDrive Drive;
         public float ClearingWidth;
         public float IntakeHeight;
         /// <summary>Snow up to this depth falls into the intake in one pass (m).</summary>
@@ -44,6 +45,7 @@ namespace SnowSim.Core.Machine
         public float FuelTankL;
         public float Bsfc;
         public bool HasLight;
+        public bool HybridDrive;
     }
 
     public static class SpecResolver
@@ -56,8 +58,9 @@ namespace SnowSim.Core.Machine
             bool shoes = up.Has(Accessory.PolySkidShoes) && UpgradeTable.Fits(m, Accessory.PolySkidShoes);
             float grip = m.Drive switch
             {
-                DriveType.Tracks => 0.60f,
-                DriveType.Wheels => 0.35f + (up.Has(Accessory.TireChains) ? 0.15f : 0f),
+                MachineDrive.Tracks => 0.60f,
+                MachineDrive.Wheels => 0.35f + (up.Has(Accessory.TireChains) ? 0.15f : 0f),
+                MachineDrive.FourWheelDrive => 0.45f + (up.Has(Accessory.TireChains) ? 0.15f : 0f),
                 _ => 0.35f,
             } + UpgradeTable.DriveGripPerLevel * up.Drive;
             float power = m.RatedPowerW * (1f + UpgradeTable.EnginePowerPerLevel * up.Engine) * wear;
@@ -95,6 +98,7 @@ namespace SnowSim.Core.Machine
                 FuelTankL = m.FuelTankL,
                 Bsfc = m.Bsfc,
                 HasLight = up.Has(Accessory.LedLight),
+                HybridDrive = m.HybridDrive,
             };
         }
 

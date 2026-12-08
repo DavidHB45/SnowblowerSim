@@ -1,4 +1,5 @@
 using System;
+using SnowSim.Core.Data;
 
 namespace SnowSim.Core.Machine
 {
@@ -92,7 +93,7 @@ namespace SnowSim.Core.Machine
         public static bool Fits(MachineSpec m, Accessory a) => a switch
         {
             Accessory.PolySkidShoes => m.Class != MachineClass.SingleStage,
-            Accessory.TireChains => m.Drive == DriveType.Wheels,
+            Accessory.TireChains => m.Drive == MachineDrive.Wheels || m.Drive == MachineDrive.FourWheelDrive,
             _ => true,
         };
     }

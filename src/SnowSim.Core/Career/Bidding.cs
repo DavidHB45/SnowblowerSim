@@ -31,7 +31,8 @@ namespace SnowSim.Core.Career
             var taken = co.ClientLots();
             foreach (var d in co.City.Districts)
             {
-                if (d.Kind != DistrictKind.Commercial) continue;
+                if (d.Kind != DistrictKind.Commercial && d.Kind != DistrictKind.Airport) continue;
+                if (Tiers.DistrictTier(d) > co.Tier) continue;
                 foreach (var l in d.Lots)
                 {
                     if (taken.Contains(l.Id)) continue;

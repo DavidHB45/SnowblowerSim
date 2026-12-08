@@ -27,6 +27,7 @@ namespace SnowSim.Core.World
             city.Districts.Add(DistrictGenerator.Commercial("Eastfield", 8.0f, ref id, ref rng));
             city.Districts.Add(DistrictGenerator.Commercial("Westbrook", 7.2f, ref id, ref rng));
             city.Districts.Add(DistrictGenerator.Commercial("Harbor Point", 9.0f, ref id, ref rng));
+            city.Districts.Add(DistrictGenerator.Airport("Pine Hollow", 11.0f, ref id, ref rng));
             return city;
         }
     }

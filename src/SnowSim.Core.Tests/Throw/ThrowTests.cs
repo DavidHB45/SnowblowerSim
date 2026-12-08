@@ -20,19 +20,20 @@ namespace SnowSim.Core.Tests.Throw
         }
 
         [Fact]
-        public void ThrowDistances_InRealWorldBands()
+        public void ThrowDistances_GrowUpTheRoster()
         {
-            Assert.InRange(Range(MachineCatalog.Squall22), 6.5f, 10f);    // single-stage: 20–35 ft
-            Assert.InRange(Range(MachineCatalog.Drift24), 9f, 13f);       // 24" two-stage: 30–40 ft
-            Assert.InRange(Range(MachineCatalog.Summit28), 11f, 15f);     // 28" two-stage: 35–50 ft
-            Assert.InRange(Range(MachineCatalog.Avalanche32), 12.5f, 17f); // three-stage: 40–55 ft
+            Assert.InRange(Range(MachineCatalog.Toro38475), 5f, 7.5f);      // 18" single-stage: 25 ft max
+            Assert.InRange(Range(MachineCatalog.Ariens920036), 8.5f, 11f);  // 24" two-stage: 40 ft max
+            Assert.InRange(Range(MachineCatalog.Toro39961), 10.5f, 13.5f);  // 28" two-stage: 49 ft max
+            Assert.InRange(Range(MachineCatalog.Toro38844), 13f, 16.5f);    // 32" two-stage: 60 ft max
+            Assert.True(Range(MachineCatalog.MbMb4) > 30f);                  // airport rotary: 150 ft max
         }
 
         [Fact]
         public void ImpellerUpgrade_ThrowsFurther()
         {
-            var stock = SpecResolver.Resolve(MachineCatalog.Drift24, default, 0f);
-            var up = SpecResolver.Resolve(MachineCatalog.Drift24, new UpgradeState { Impeller = 3 }, 0f);
+            var stock = SpecResolver.Resolve(MachineCatalog.Ariens920036, default, 0f);
+            var up = SpecResolver.Resolve(MachineCatalog.Ariens920036, new UpgradeState { Impeller = 3 }, 0f);
             float a = 45f * M.Deg2Rad;
             Assert.True(ThrowModel.NominalRange(up, 150f, -6f, a) > ThrowModel.NominalRange(stock, 150f, -6f, a) + 1.5f);
         }

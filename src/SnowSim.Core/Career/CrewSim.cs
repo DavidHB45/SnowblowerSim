@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using SnowSim.Core.Data;
 using SnowSim.Core.Gameplay;
 using SnowSim.Core.Machine;
 using SnowSim.Core.Maths;
@@ -39,8 +40,8 @@ namespace SnowSim.Core.Career
                 var found = co.FindLot(job.Client.LotId);
                 if (found == null) continue;
                 var (d, lot) = found.Value;
-                float travel = prevD == null ? Transport.FromYard(d, co.Vehicles, spec.NeedsTrailer, spec.RideOn)
-                    : Transport.Minutes(prevD, prevLot!, d, lot, co.Vehicles, spec.NeedsTrailer, spec.RideOn);
+                float travel = prevD == null ? Transport.FromYard(d, co.Vehicles, spec.NeedsTrailer, spec.RideOn, spec.RoadVehicle)
+                    : Transport.Minutes(prevD, prevLot!, d, lot, co.Vehicles, spec.NeedsTrailer, spec.RideOn, spec.RoadVehicle);
                 if (float.IsInfinity(travel)) continue;
                 var access = Access.Check(lot, spec, stats.GravelSafe);
                 float area = Pricing.EstimateArea(lot, job.Client.Package);

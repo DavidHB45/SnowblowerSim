@@ -65,6 +65,9 @@ namespace SnowSim.Core.Tests.World
             var mall = city.Districts.First(d => d.Kind == DistrictKind.Commercial);
             Assert.Single(mall.Lots);
             Assert.True(mall.Features.Single(f => f.Kind == FeatureKind.ParkingLot).Rect.Area > 1500f);
+            var airport = city.Districts.Single(d => d.Kind == DistrictKind.Airport);
+            Assert.True(airport.Features.Single(f => f.Kind == FeatureKind.ParkingLot).Rect.Area > 12000f);
+            Assert.DoesNotContain(FeatureKind.ParkingIsland, airport.Features.Select(f => f.Kind));
         }
     }
 }

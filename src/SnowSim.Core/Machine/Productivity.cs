@@ -19,7 +19,8 @@ namespace SnowSim.Core.Machine
                 float rate = s.ClearingWidth * cut * v * density;
                 float res = MachineDynamics.Resistance(s, depthM, density, 0f);
                 if (res > MachineDynamics.Traction(s, 1f, 0f)) break;
-                if (MachineDynamics.SteadyRpm(s, rate, density, res, v) < 0.85f) break;
+                float rpm = MachineDynamics.SteadyRpm(s, rate, density, res, v);
+                if (rpm < 0.85f || rate > MachineDynamics.ImpellerCapacity(s, rpm)) break; // or it backs up
                 best = v;
             }
             return best;

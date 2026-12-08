@@ -1,3 +1,4 @@
+using SnowSim.Core.Data;
 using SnowSim.Core.Maths;
 
 namespace SnowSim.Core.Machine
@@ -22,7 +23,7 @@ namespace SnowSim.Core.Machine
         public static float ShearPinChance(HazardKind k, MachineClass c, float rpm)
         {
             if (c == MachineClass.SingleStage) return 0f;
-            float heavy = c == MachineClass.CompactTractor || c == MachineClass.SkidSteer ? 0.3f : 1f;
+            float heavy = c == MachineClass.RideOn || c == MachineClass.Airport ? 0.3f : 1f;
             float p = k switch
             {
                 HazardKind.IceChunk => 0.35f,

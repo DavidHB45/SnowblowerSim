@@ -4,56 +4,58 @@ namespace SnowSim.Core.Data
 {
     public static partial class MachineCatalog
     {
-        public static readonly MachineSpec Glacier30 = new MachineSpec
+        public static readonly MachineSpec HondaHss1332 = new MachineSpec
         {
-            Id = "tt30", Name = "Glacier 30 tracked two-stage", Class = MachineClass.TrackedTwoStage, Drive = DriveType.Tracks,
-            ClearingWidth = 0.76f, IntakeHeight = 0.58f, OverallWidth = 0.84f, MassKg = 150f,
-            RatedPowerW = 8500f, ExitSpeed = 14.8f, StageEfficiency = 1.25f, PackCut = 0.9f, ResidualDepth = 0.006f, GravelSafe = true,
-            MaxGroundSpeed = 1.3f, ContactPressure = 12000f, DrivenWeightFraction = 1.0f,
-            ChuteExitHeight = 1.15f, DeflectorMinDeg = 10f, DeflectorMaxDeg = 55f, ChuteYawSpeed = 1.6f,
-            FuelTankL = 4.0f, Price = 2799f, ServiceIntervalH = 50f, ServiceCost = 120f, UnlockTier = 2,
-        };
-
-        public static readonly MachineSpec Avalanche32 = new MachineSpec
-        {
-            Id = "th32", Name = "Avalanche 32 three-stage", Class = MachineClass.ThreeStage, Drive = DriveType.Wheels,
-            ClearingWidth = 0.81f, IntakeHeight = 0.58f, OverallWidth = 0.89f, MassKg = 140f,
-            RatedPowerW = 9500f, ExitSpeed = 15.5f, StageEfficiency = 1.5f, PackCut = 0.95f, ResidualDepth = 0.006f, GravelSafe = true,
-            MaxGroundSpeed = 1.8f, ContactPressure = 60000f, DrivenWeightFraction = 0.7f,
+            Id = "honda-hss1332atd", Name = "Honda HSS1332ATD", Class = MachineClass.TwoStage, Drive = MachineDrive.Tracks,
+            ClearingWidth = 31.9f * In, IntakeHeight = 21.7f * In, OverallWidth = 0.88f, MassKg = 145f,
+            RatedPowerW = 8000f, ExitSpeed = 15.4f, StageEfficiency = 1.3f, PackCut = 0.9f, ResidualDepth = 0.006f, GravelSafe = true,
+            MaxGroundSpeed = 1.4f, ContactPressure = 12000f, DrivenWeightFraction = 1.0f,
             ChuteExitHeight = 1.15f, DeflectorMinDeg = 10f, DeflectorMaxDeg = 58f, ChuteYawSpeed = 2.0f,
-            FuelTankL = 4.5f, Price = 3199f, ServiceIntervalH = 50f, ServiceCost = 130f, UnlockTier = 3,
+            FuelTankL = 6.0f, Price = 4199f, ServiceIntervalH = 50f, ServiceCost = 140f, UnlockTier = 2,
         };
 
-        public static readonly MachineSpec Tundra36 = new MachineSpec
+        /// <summary>Hybrid: the engine runs the auger and impeller; electric motors drive the tracks.</summary>
+        public static readonly MachineSpec HondaHsm1336i = new MachineSpec
         {
-            Id = "hd36", Name = "Tundra 36 commercial tracked", Class = MachineClass.TrackedTwoStage, Drive = DriveType.Tracks,
-            ClearingWidth = 0.91f, IntakeHeight = 0.64f, OverallWidth = 1.00f, MassKg = 190f,
-            RatedPowerW = 11000f, ExitSpeed = 16.0f, StageEfficiency = 1.3f, PackCut = 0.95f, ResidualDepth = 0.006f, GravelSafe = true,
+            Id = "honda-hsm1336i", Name = "Honda HSM1336i", Class = MachineClass.TwoStage, Drive = MachineDrive.Tracks, HybridDrive = true,
+            ClearingWidth = 36 * In, IntakeHeight = 22.8f * In, OverallWidth = 0.99f, MassKg = 160f,
+            RatedPowerW = 8300f, ExitSpeed = 16.5f, StageEfficiency = 1.35f, PackCut = 0.95f, ResidualDepth = 0.006f, GravelSafe = true,
             MaxGroundSpeed = 1.5f, ContactPressure = 13000f, DrivenWeightFraction = 1.0f,
-            ChuteExitHeight = 1.25f, DeflectorMinDeg = 10f, DeflectorMaxDeg = 58f, ChuteYawSpeed = 2.0f,
-            FuelTankL = 6.0f, Price = 4499f, ServiceIntervalH = 60f, ServiceCost = 160f, NeedsTrailer = true, UnlockTier = 3,
+            ChuteExitHeight = 1.2f, DeflectorMinDeg = 10f, DeflectorMaxDeg = 60f, ChuteYawSpeed = 2.4f,
+            FuelTankL = 6.1f, Price = 6499f, ServiceIntervalH = 50f, ServiceCost = 160f, UnlockTier = 3,
         };
 
-        /// <summary>Compact tractor with a front-mount PTO blower and cab.</summary>
-        public static readonly MachineSpec Ranchhand50 = new MachineSpec
+        /// <summary>Zero-turn with a 36-inch front blower head. Intake height isn't published; 22 in assumed.</summary>
+        public static readonly MachineSpec Mammoth36 = new MachineSpec
         {
-            Id = "ct50", Name = "Ranchhand 50 tractor blower", Class = MachineClass.CompactTractor, Drive = DriveType.Wheels, RideOn = true,
-            ClearingWidth = 1.27f, IntakeHeight = 0.66f, OverallWidth = 1.40f, MassKg = 900f,
-            RatedPowerW = 18000f, ExitSpeed = 17.0f, StageEfficiency = 1.35f, PackCut = 0.95f, ResidualDepth = 0.010f, GravelSafe = true,
-            MaxGroundSpeed = 3.0f, ContactPressure = 100000f, DrivenWeightFraction = 1.0f,
-            ChuteExitHeight = 2.0f, DeflectorMinDeg = 10f, DeflectorMaxDeg = 60f, ChuteYawSpeed = 2.5f,
-            FuelTankL = 25f, Bsfc = 0.27f, Price = 27900f, ServiceIntervalH = 100f, ServiceCost = 350f, NeedsTrailer = true, UnlockTier = 4,
+            Id = "ariens-mammoth-36", Name = "Ariens Mammoth 850 (36\" blower)", Class = MachineClass.RideOn, Drive = MachineDrive.FourWheelDrive, RideOn = true,
+            ClearingWidth = 36 * In, IntakeHeight = 22 * In, OverallWidth = 1.25f, MassKg = 680f,
+            RatedPowerW = 16000f, ExitSpeed = 13.3f, StageEfficiency = 1.35f, PackCut = 0.95f, ResidualDepth = 0.008f, GravelSafe = true,
+            MaxGroundSpeed = 3.5f, ContactPressure = 80000f, DrivenWeightFraction = 1.0f,
+            ChuteExitHeight = 1.6f, DeflectorMinDeg = 10f, DeflectorMaxDeg = 60f, ChuteYawSpeed = 2.5f,
+            FuelTankL = 19f, Price = 21999f, ServiceIntervalH = 100f, ServiceCost = 300f, NeedsTrailer = true, UnlockTier = 3,
         };
 
-        /// <summary>Skid steer with a 72-inch hydraulic snowblower attachment.</summary>
-        public static readonly MachineSpec Loader72 = new MachineSpec
+        /// <summary>Articulated sidewalk tractor with a 60-inch ribbon blower: fits a 5-ft sidewalk. Throw not published; ~45 ft assumed.</summary>
+        public static readonly MachineSpec TracklessMt7 = new MachineSpec
         {
-            Id = "sk72", Name = "Loader 72 skid-steer blower", Class = MachineClass.SkidSteer, Drive = DriveType.Wheels, RideOn = true,
-            ClearingWidth = 1.83f, IntakeHeight = 0.76f, OverallWidth = 1.90f, MassKg = 3600f,
-            RatedPowerW = 45000f, ExitSpeed = 16.0f, StageEfficiency = 1.4f, PackCut = 1.0f, ResidualDepth = 0.012f, GravelSafe = true,
-            MaxGroundSpeed = 3.5f, ContactPressure = 180000f, DrivenWeightFraction = 1.0f,
-            ChuteExitHeight = 2.3f, DeflectorMinDeg = 10f, DeflectorMaxDeg = 60f, ChuteYawSpeed = 2.5f,
-            FuelTankL = 90f, Bsfc = 0.25f, Price = 68000f, ServiceIntervalH = 250f, ServiceCost = 600f, NeedsTrailer = true, UnlockTier = 5,
+            Id = "trackless-mt7", Name = "Trackless MT7 (ribbon blower)", Class = MachineClass.RideOn, Drive = MachineDrive.FourWheelDrive, RideOn = true,
+            ClearingWidth = 60 * In, IntakeHeight = 38 * In, OverallWidth = 1.55f, MassKg = 3300f,
+            RatedPowerW = 40000f, ExitSpeed = 11.6f, StageEfficiency = 1.45f, PackCut = 1.0f, ResidualDepth = 0.010f, GravelSafe = true,
+            MaxGroundSpeed = 4.5f, ContactPressure = 120000f, DrivenWeightFraction = 1.0f,
+            ChuteExitHeight = 2.2f, DeflectorMinDeg = 10f, DeflectorMaxDeg = 60f, ChuteYawSpeed = 3.0f,
+            FuelTankL = 95f, Bsfc = 0.25f, Price = 175000f, ServiceIntervalH = 250f, ServiceCost = 900f, NeedsTrailer = true, UnlockTier = 4,
+        };
+
+        /// <summary>Airport rotary blower truck: separate blower engine, drives itself between sites.</summary>
+        public static readonly MachineSpec MbMb4 = new MachineSpec
+        {
+            Id = "mb-equipment-mb4", Name = "M-B Equipment MB4", Class = MachineClass.Airport, Drive = MachineDrive.FourWheelDrive, RideOn = true, RoadVehicle = true,
+            ClearingWidth = 102 * In, IntakeHeight = 58 * In, OverallWidth = 2.9f, MassKg = 26000f,
+            RatedPowerW = 450000f, ExitSpeed = 21.8f, StageEfficiency = 1.5f, PackCut = 1.0f, ResidualDepth = 0.015f, GravelSafe = true,
+            MaxGroundSpeed = 11f, ContactPressure = 600000f, DrivenWeightFraction = 1.0f,
+            ChuteExitHeight = 3.2f, DeflectorMinDeg = 10f, DeflectorMaxDeg = 60f, ChuteYawSpeed = 1.5f,
+            FuelTankL = 1100f, Bsfc = 0.22f, Price = 950000f, ServiceIntervalH = 500f, ServiceCost = 6000f, UnlockTier = 5,
         };
     }
 }

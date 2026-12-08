@@ -8,25 +8,47 @@ namespace SnowSim.Core.Tests.Machine
     public class MachineCatalogTests
     {
         [Fact]
-        public void TenMachines_UniqueIds_LadderGrows()
+        public void Catalog_IsDavesRoster_InOrder_WithPublishedSpecs()
         {
             var all = MachineCatalog.All;
-            Assert.Equal(10, all.Count);
-            Assert.Equal(10, all.Select(m => m.Id).Distinct().Count());
-            for (int i = 1; i < all.Count; i++)
+            Assert.Equal(MachineRoster.All.Count, all.Count);
+            for (int i = 0; i < all.Count; i++)
             {
-                Assert.True(all[i].Price > all[i - 1].Price, all[i].Id);
-                Assert.True(all[i].ClearingWidth > all[i - 1].ClearingWidth, all[i].Id);
-                Assert.True(all[i].RatedPowerW > all[i - 1].RatedPowerW, all[i].Id);
-                Assert.True(all[i].UnlockTier >= all[i - 1].UnlockTier, all[i].Id);
+                var r = MachineRoster.All[i];
+                Assert.Equal(r.Id, all[i].Id);
+                Assert.Equal(r.Class, all[i].Class);
+                Assert.Equal(r.Drive, all[i].Drive);
+                Assert.Equal(r.ClearingWidth, all[i].ClearingWidth, 3);
+                if (r.IntakeHeight.HasValue) Assert.Equal(r.IntakeHeight.Value, all[i].IntakeHeight, 3);
+                if (i > 0)
+                {
+                    Assert.True(all[i].Price > all[i - 1].Price, all[i].Id);
+                    Assert.True(all[i].UnlockTier >= all[i - 1].UnlockTier, all[i].Id);
+                }
             }
         }
 
         [Fact]
-        public void Starter_MatchesP0Geometry()
+        public void Throws_AreEightyPercentOfPublishedMax()
         {
-            Assert.Equal(BlowerGeometry.SingleStage22.HousingWidth, MachineCatalog.Squall22.ClearingWidth, 3);
-            Assert.Equal(MachineCatalog.Squall22, MachineCatalog.Find("ss22"));
+            foreach (var m in MachineCatalog.All)
+            {
+                var pub = m.Roster!.ThrowDistance;
+                if (!pub.HasValue) continue;
+                float r = SnowSim.Core.Throw.ThrowModel.NominalRange(SpecResolver.Resolve(m, default, 0f), 150f, -6f, 45f * SnowSim.Core.Maths.M.Deg2Rad);
+                Assert.InRange(r, 0.72f * pub.Value, 0.88f * pub.Value);
+            }
+        }
+
+        [Fact]
+        public void Starter_IsTheCordedWestinghouse_MatchingP0Geometry()
+        {
+            Assert.Same(MachineCatalog.WSnow18D, MachineCatalog.Starter);
+            Assert.Equal(MachineRoster.Starter.Id, MachineCatalog.Starter.Id);
+            Assert.Equal(BlowerGeometry.WSnow18D.HousingWidth, MachineCatalog.Starter.ClearingWidth, 3);
+            Assert.Equal(BlowerGeometry.WSnow18D.HousingHeight, MachineCatalog.Starter.IntakeHeight, 3);
+            Assert.True(MachineCatalog.Starter.Electric);
+            Assert.Equal(MachineCatalog.Toro38475, MachineCatalog.Find("toro-38475"));
         }
 
         [Fact]
@@ -43,9 +65,9 @@ namespace SnowSim.Core.Tests.Machine
         public void BigMachines_DoNotFitAGardenGate()
         {
             const float gate = 0.9f;
-            Assert.True(MachineCatalog.Summit28.OverallWidth < gate);
-            Assert.True(MachineCatalog.Tundra36.OverallWidth > gate);
-            Assert.True(MachineCatalog.Ranchhand50.OverallWidth > gate);
+            Assert.True(MachineCatalog.Toro39961.OverallWidth < gate);
+            Assert.True(MachineCatalog.HondaHsm1336i.OverallWidth > gate);
+            Assert.True(MachineCatalog.Mammoth36.OverallWidth > gate);
         }
     }
 
@@ -54,7 +76,7 @@ namespace SnowSim.Core.Tests.Machine
         [Fact]
         public void Upgrades_ChangeTheRightNumbers()
         {
-            var m = MachineCatalog.Drift24;
+            var m = MachineCatalog.Ariens920036;
             var stock = SpecResolver.Resolve(m, default, 0f);
             var up = SpecResolver.Resolve(m, new UpgradeState { Engine = 3, Impeller = 2, Drive = 1, Chute = 3 }, 0f);
             Assert.Equal(stock.PowerW * 1.36f, up.PowerW, 0);
@@ -67,20 +89,20 @@ namespace SnowSim.Core.Tests.Machine
         [Fact]
         public void Accessories_DriftCuttersShoesChains()
         {
-            var two = SpecResolver.Resolve(MachineCatalog.Ridge26,
+            var two = SpecResolver.Resolve(MachineCatalog.Toro39961,
                 new UpgradeState { Accessories = Accessory.DriftCutters | Accessory.PolySkidShoes | Accessory.TireChains }, 0f);
-            var stock = SpecResolver.Resolve(MachineCatalog.Ridge26, default, 0f);
+            var stock = SpecResolver.Resolve(MachineCatalog.Toro39961, default, 0f);
             Assert.Equal(stock.IntakeHeight * 1.3f, two.IntakeHeight, 3);
             Assert.True(two.GripMu > stock.GripMu);
             Assert.True(two.ResidualDepth > stock.ResidualDepth);
-            var single = SpecResolver.Resolve(MachineCatalog.Squall22, new UpgradeState { Accessories = Accessory.PolySkidShoes }, 0f);
+            var single = SpecResolver.Resolve(MachineCatalog.Toro38475, new UpgradeState { Accessories = Accessory.PolySkidShoes }, 0f);
             Assert.False(single.GravelSafe); // shoes don't fit a single-stage
         }
 
         [Fact]
         public void OverdueService_CostsUpToFifteenPercentPower()
         {
-            var m = MachineCatalog.Summit28;
+            var m = MachineCatalog.Toro39961;
             Assert.Equal(1f, SpecResolver.WearPowerFactor(m, m.ServiceIntervalH), 3);
             Assert.Equal(0.85f, SpecResolver.WearPowerFactor(m, m.ServiceIntervalH * 3f), 3);
             Assert.True(SpecResolver.Resolve(m, default, 80f).ClogFactor > SpecResolver.Resolve(m, default, 0f).ClogFactor);
@@ -89,7 +111,7 @@ namespace SnowSim.Core.Tests.Machine
         [Fact]
         public void UpgradePrices_RiseWithLevel()
         {
-            var m = MachineCatalog.Summit28;
+            var m = MachineCatalog.Toro39961;
             for (int l = 2; l <= UpgradeState.MaxLevel; l++)
                 Assert.True(UpgradeTable.Price(m, UpgradeTrack.Engine, l) > UpgradeTable.Price(m, UpgradeTrack.Engine, l - 1));
             Assert.Equal(0f, UpgradeTable.Price(m, UpgradeTrack.Engine, 4), 3);

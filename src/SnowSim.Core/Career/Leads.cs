@@ -27,7 +27,7 @@ namespace SnowSim.Core.Career
             var found = co.FindLot(lotId);
             if (found == null) return null;
             var (d, lot) = found.Value;
-            if (lot.Kind == LotKind.Commercial) return null; // commercial work comes through bids
+            if (lot.Kind == LotKind.Commercial) return null; // commercial and airport work comes through bids
             float r = rng.NextFloat();
             var pkg = lot.Kind == LotKind.Storefront ? ServicePackage.Storefront
                 : r < 0.5f ? ServicePackage.Driveway : r < 0.85f ? ServicePackage.DrivewayAndWalks : ServicePackage.Full;

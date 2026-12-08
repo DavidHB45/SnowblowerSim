@@ -6,7 +6,7 @@ using SnowSim.Core.World;
 namespace SnowSim.Core.Career
 {
     /// <summary>
-    /// Day one: $400, a 22-inch single-stage, and three neighbors on your own street who said
+    /// Day one: $400, an 18-inch corded electric single-stage, and three neighbors on your own street who said
     /// yes to a kid with a snowblower.
     /// </summary>
     public static class NewGame
@@ -19,7 +19,7 @@ namespace SnowSim.Core.Career
             foreach (var r in Market.Default().Rivals) co.Market.Rivals.Add(r);
             var mrng = Rng.Derive(seed, 78);
             co.Market.AssignIncumbents(co.City, ref mrng);
-            co.AddMachine(MachineCatalog.Squall22);
+            co.AddMachine(MachineCatalog.Starter);
 
             var home = co.City.Districts[0];
             var rng = Rng.Derive(seed, 77);

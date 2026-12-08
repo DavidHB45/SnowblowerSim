@@ -13,11 +13,20 @@ namespace SnowSim.Core.World
         /// One commercial property: a parking lot with islands, light poles and staff cars, a
         /// sidewalk along the building, and a designated snow storage corner.
         /// </summary>
-        public static District Commercial(string name, float distanceKm, ref ushort nextLotId, ref Rng rng)
+        public static District Commercial(string name, float distanceKm, ref ushort nextLotId, ref Rng rng) =>
+            Commercial(name, distanceKm, ref nextLotId, ref rng, DistrictKind.Commercial, 50f, 70f, 38f, 50f, null);
+
+        /// <summary>The regional airport's apron: the only place the MB4 makes sense.</summary>
+        public static District Airport(string name, float distanceKm, ref ushort nextLotId, ref Rng rng) =>
+            Commercial(name, distanceKm, ref nextLotId, ref rng, DistrictKind.Airport, 160f, 200f, 90f, 110f, "Regional Airport apron");
+
+        private static District Commercial(string name, float distanceKm, ref ushort nextLotId, ref Rng rng,
+            DistrictKind kind, float wMin, float wMax, float dMin, float dMax, string? property)
         {
-            var d = new District { Name = name, Kind = DistrictKind.Commercial, DistanceKm = distanceKm };
+            var d = new District { Name = name, Kind = kind, DistanceKm = distanceKm };
             ushort id = nextLotId++;
-            float w = rng.Range(50f, 70f), depth = rng.Range(38f, 50f);
+            float w = rng.Range(wMin, wMax), depth = rng.Range(dMin, dMax);
+            bool islands = kind == DistrictKind.Commercial;
             const float half = 5f, curb = 0.15f;
             float y0 = half + curb, yWalk = y0 + depth, yBuild = yWalk + 3f;
             float ex0 = 0.5f * w - 4f, ex1 = 0.5f * w + 4f;
@@ -36,7 +45,7 @@ namespace SnowSim.Core.World
             F(FeatureKind.Storefront, SurfaceType.None, 0f, yBuild, w, yBuild + 15f, 10, solid: true);
             F(FeatureKind.SnowStorage, SurfaceType.Asphalt, 0f, y0, 10f, y0 + 10f, 4);
 
-            for (float iy = y0 + 14f; iy < yWalk - 8f; iy += 15f)
+            for (float iy = y0 + 14f; islands && iy < yWalk - 8f; iy += 15f)
             {
                 F(FeatureKind.ParkingIsland, SurfaceType.Lawn, 12f, iy, w - 12f, iy + 2f, 5, h: curb + 0.15f);
                 for (float px = 14f; px < w - 13f; px += 15f)
@@ -52,7 +61,7 @@ namespace SnowSim.Core.World
             var lot = new Lot
             {
                 Id = id, Kind = LotKind.Commercial, StreetSide = 1, ValueTier = 3,
-                Address = $"{name} {Businesses[rng.Range(0, Businesses.Length)]}",
+                Address = property != null ? $"{name} {property}" : $"{name} {Businesses[rng.Range(0, Businesses.Length)]}",
                 Bounds = OrientedRect.FromMinMax(-2f, half, w + 2f, yBuild + 15f),
                 DrivewayWidth = ex1 - ex0, DrivewayLength = depth, DrivewaySurface = SurfaceType.Asphalt,
                 DoorPosition = new Float2(0.5f * w, yBuild), WalkWidth = 3f, HasCar = cars > 0,

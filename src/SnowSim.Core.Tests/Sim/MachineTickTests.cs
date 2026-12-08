@@ -33,7 +33,7 @@ namespace SnowSim.Core.Tests.Sim
         [Fact]
         public void SingleStage_ClearsItsPath_ThrowsSideways_ConservesMass()
         {
-            var (g, rig) = Setup(MachineCatalog.Squall22, 0.15f, 120f);
+            var (g, rig) = Setup(MachineCatalog.Toro38475, 0.15f, 120f);
             double before = g.TotalMass();
             Drive(g, rig, 0.5f, 16f);
 
@@ -57,11 +57,11 @@ namespace SnowSim.Core.Tests.Sim
         [Fact]
         public void SingleStage_ShovedIntoDeepWetSnow_Stalls_FeatheredTwoStageCopes()
         {
-            var (g1, small) = Setup(MachineCatalog.Squall22, 0.40f, 260f);
+            var (g1, small) = Setup(MachineCatalog.Toro38475, 0.40f, 260f);
             Drive(g1, small, 1.2f, 10f, -0.5f);
             Assert.True(small.Stalls > 0 || small.Pose.Position.y < 6f, $"stalls {small.Stalls} y {small.Pose.Position.y}");
 
-            var (g2, big) = Setup(MachineCatalog.Summit28, 0.40f, 260f);
+            var (g2, big) = Setup(MachineCatalog.Toro39961, 0.40f, 260f);
             Drive(g2, big, 0.3f, 30f, -0.5f, feather: true);
             Assert.Equal(0, big.Stalls);
             Assert.True(big.Pose.Position.y > 6.8f, $"y {big.Pose.Position.y}"); // ~0.25 mph through 10 cm of water-equivalent
@@ -72,12 +72,12 @@ namespace SnowSim.Core.Tests.Sim
         {
             var g = new SnowGrid(50, 50);
             g.FillUniform(0.1f, 100f);
-            var rig = new MachineRig(MachineCatalog.Drift24, default, 0f,
+            var rig = new MachineRig(MachineCatalog.Ariens920036, default, 0f,
                 new MachinePose { Position = new Float2(2.5f, 2.5f) }, 1);
             // Drive with the intake off: wheels and boots pack the snow.
             var input = new OperatorInput { DriveSpeed = 0.5f };
             for (int i = 0; i < 50; i++) MachineTick.Run(g, rig, input, new Conditions { AirTempC = -5f }, 0.02f);
-            float wheelX = 2.5f + 0.4f * MachineCatalog.Drift24.ClearingWidth;
+            float wheelX = 2.5f + 0.4f * MachineCatalog.Ariens920036.ClearingWidth;
             g.WorldToCell(new Float2(wheelX, 2.7f), out int x, out int y);
             Assert.True(g.Density(g.Index(x, y)) >= SnowFormulas.PackedDensity, "wheel track");
             g.WorldToCell(new Float2(2.5f, 1.8f), out x, out y);
@@ -87,11 +87,11 @@ namespace SnowSim.Core.Tests.Sim
         [Fact]
         public void Newspaper_JamsAPaddleMachine()
         {
-            var (g, rig) = Setup(MachineCatalog.Squall22, 0.10f, 120f);
+            var (g, rig) = Setup(MachineCatalog.Toro38475, 0.10f, 120f);
             int jams = 0;
             for (ulong seed = 0; seed < 20; seed++)
             {
-                var (gg, r) = Setup(MachineCatalog.Squall22, 0.10f, 120f);
+                var (gg, r) = Setup(MachineCatalog.Toro38475, 0.10f, 120f);
                 r.Rng = new Rng(seed);
                 r.Hazards.Add(new HazardSite { Position = new Float2(4f, 6f), Kind = HazardKind.Newspaper });
                 Drive(gg, r, 0.5f, 8f);
