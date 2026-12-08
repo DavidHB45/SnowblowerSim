@@ -20,8 +20,10 @@
 
 Proposed by Claude on Dec 7, 2026 from the code as it stands; the clock, controls, cord, route and lighting points confirmed by Dave the same evening. Change any of them in this file before the phase that uses it.
 
-- **One copy of the snow.** Unity keeps the Core `SnowGrid` (managed arrays) as the only truth. Its arrays are pinned once (`GCHandle`) and wrapped as `NativeArray`s with no copy (`NativeArrayUnsafeUtility.ConvertExistingDataToNativeArray`, with an `AtomicSafetyHandle` in Editor and dev builds). Burst jobs run the per-cell kernels on those views. Main-thread Core calls (`MachineTick`, `PlowPass`, `ThrowPlanner`, `JobMeasure`) only run while no job is scheduled. Scratch buffers are Unity's own `NativeArray`s. If U1-S2 shows the pinned views can't pass CI, the fallback is a span-based `SnowGridView` in Core (U1-S2 says which was used).
-- **Every per-cell step is a Core kernel.** Slump and drift are kernels already. Snowfall, settle/melt and the commit pass move out of `SnowGrid.Step*` into public static Burst-compatible kernels (U1-S1) that both `SnowGrid` and the jobs call, with bit-identical T1 results.
+- **One copy of the snow.** Unity keeps the Core `SnowGrid` (managed arrays) as the only truth. Its arrays are pinned once (`GCHandle`) and wrapped as `NativeArray`s with no copy (`NativeArrayUnsafeUtility.ConvertExistingDataToNativeArray`, with an `AtomicSafetyHandle` in Editor and dev builds). Burst jobs run the per-cell kernels on those views. Main-thread Core calls (`MachineTick`, `PlowPass`, `ThrowPlanner`, `JobMeasure`) only run while no job is scheduled. The safety system can't see those managed-array writes (R2), so a missed `CompleteJobs()` would be a silent data race: `SnowWorld` asserts its last `JobHandle` is completed before raising `OnMainThreadTick` and before any other Core call on the grid. The views are `Allocator.None`: release the safety handle, never `Dispose()` a view, and unpin last. Scratch buffers are Unity's own `NativeArray`s. If U1-S2 shows the pinned views can't pass CI, the fallback is a span-based `SnowGridView` in Core (U1-S2 says which was used).
+- **Every per-cell step is a Core kernel.** Slump and drift are kernels already. Snowfall, settle/melt and the commit pass move out of `SnowGrid.Step*` into public static Burst-compatible kernels (U1-S1) that both `SnowGrid` and the jobs call. `AddSnow` / `RemoveSnow`'s math becomes static helpers that the instance methods call too: one copy, never a duplicate (R1). "Bit-identical" holds within Core (old vs new T1 results). Burst jobs vs Core meet ≤ 1e-5 per cell, because `M` uses double `System.Math`; no phase tightens that.
+- **Slump is cheap enough to run every frame (R3).** Slump calls `Tan` in double five times per cell. Once per slump step, `TanRepose` is computed per cell into a scratch array and the kernel reads it: the same values, so Core stays bit-identical. The starter route grid is ~0.25–0.29 M cells (≈ 660 × 450), 7× U1's perf grid, so U4 adds a perf test at route size.
+- **Bootstrap never references Levels (R4).** `SnowSim.Levels` references `SnowSim.CoreRuntime`, not the other way round. Each mode's builder registers itself from Levels with `[RuntimeInitializeOnLoadMethod]` → `Bootstrap.Register(AppMode, Action<Transform>)`, and Bootstrap calls whichever is registered (light and ground when none is).
 - **Frame order (one place, `SnowWorld`).** Each Update: complete last frame's snow jobs → machine sub-steps on the main thread (fixed 20 ms `dt`, accumulator) running Core's tick → plow passes due → landing queue applied (U3) → schedule this frame's snow jobs (slump every frame; snowfall, settle/melt and drift on the storm cadence) → height texture packed by a job and uploaded in LateUpdate after completion. `MachineTick`'s internal order is never changed in Unity.
 - **Two clocks.** Machine physics runs in real seconds. The storm and the job clock run on a **game clock** compressed by `TimeScale.GameSecondsPerRealSecond` (Core data, **10**, confirmed by Dave: 6 real minutes = 1 storm hour). Deadlines, plow times, snowfall and `finishedH` all read the game clock. `GameClock` is pure Core with tests.
 - **Motion is kinematic, from Core.** No Rigidbody. Core decides ground speed, slip and blocking; U2-S1 adds blocking by `Solid` cells and the grid edge inside the Core tick (tests and the economy audit rerun). Unity places the machine from `MachinePose` with height and tilt from the grid's `Ground`.
@@ -61,6 +63,7 @@ Proposed by Claude on Dec 7, 2026 from the code as it stands; the clock, control
 - **Job and career:** `JobMeasure.From(g, zones, lotId, tally)`, `Settlement.SettleJob(co, job, m, finishedH, machine, …)`, `MissJob`, `CloseStorm(co, storm, crewHours, report, ref rng)`, `NewGame.Create(seed)` (cash $400). `Rasterizer.Rasterize(district, window)`, `Rasterizer.JobWindow(district, lot, sideMargin)`. `ZoneMap.Build(g, lotId, ServicePackage)` → `byte[]` zones.
 - **Unity:** `Boot.unity` → `SnowSim.CoreRuntime.Bootstrap` (`Mode` from `-mode=`, F9 cycles) builds `SceneContent` with `Sun` and a 40 m `Ground` plane for every mode. `GreyBoxBlowerFactory.Create(BlowerGeometry)` gives pivots `AugerPivot`, `ChutePivot`, `DeflectorPivot`, `ChuteExit`, `WheelL`, `WheelR`, `Handlebar`; its comment still says "until P11", which is the old plan. Tests: EditMode `GreyBoxBlowerFactoryTests`, PlayMode `BootstrapTests`. Asmdefs per folder under `Scripts/`.
 - **CI:** `.github/workflows/unity-ci.yml`: `core` (dotnet) → `unity-tests` (GameCI test runner, `testMode: all`, `-snowsimPerfScale 4`) → `unity-build-smoke` (PRs, StandaloneLinux64). Packages: burst 2.0.0, collections 6.6.0, mathematics 1.4.0, inputsystem 1.20.1, cinemachine 6.6.0, URP 17.6.0, test-framework 1.8.0, ugui 2.6.0, MCP for Unity.
+- **From U0 (R1–R11):** `M` wraps double `System.Math`; `SlumpKernel` calls `Tan` five times per cell (lines 65, 73). `MachineRig.Tally` is a single readonly instance (MachineRig.cs:48). `Jobs.For` creates all of a storm's jobs at its start from the forecast total. `MachineDynamics.ClearClog` exists (6 s, 3 s with the clean-out tool); shear-pin replacement is `ShearPinMinutes = 6` (game minutes), with no pin inventory, and the starter can't break pins. `Accessory.LedLight` ($60, Upgrades.cs:19, 87) → `MachineStats.HasLight` (MachineStats.cs:47, 100). Nothing marks a machine electric; the WSnow18D runs the gas engine model. No lot field for the outlet (derive from the Garage feature). CI's runner uses xvfb (no `-nographics` found), unconfirmed until U1-S2's first log; `Shader.Find` in a player build needs the shader in Always Included Shaders (ProjectSettings, so a LOCAL STEP), which the build-smoke job won't catch. The old numbered model set at `unity/Assets/Art/Machines/` is tracked in git (~110 MB, no LFS).
 - **Unity MCP:** the Claude desktop app reaches the open Editor as `unityMCP` (run tests, menu items, console, scene queries, screenshots). LOCAL STEPs with no visual judgment go through it, or through local Claude Code in batchmode via a `BatchSteps` entry.
 
 ## Verification map
@@ -70,7 +73,7 @@ Proposed by Claude on Dec 7, 2026 from the code as it stands; the clock, control
 | U0 | unchanged | unchanged | — |
 | U1 | new kernels bit-identical; clock; storm schedule | jobs = Core reference; mass conserved; shader compiles; perf ceiling | snow falls, settles, slumps, drifts; frame rate |
 | U2 | blocking; controls mapping; economy audit | scripted drive clears a lane; stops at a solid | feel: lane cutting, lugging, stalls |
-| M1 | art catalog complete and sane | grey-box fallback; pivot validator | import report; real machines drive and animate; materials |
+| M1 | art catalog complete and sane | grey-box fallback; validator and builder skip missing models | machine-check report; real machines drive and animate; materials by day and night |
 | U3 | throw split identical; landing queue; plume fit | landing within one cell of Predict; mass ≤ 0.1% drift | plume look; piles; wind; wet vs powder |
 | U4 | route window; job session; difficulty; cord; light schedule | Game-mode smoke to the storm report; light budget | the first storm, played, at night and by day |
 
@@ -99,12 +102,12 @@ unity/Assets/_Project/
   Scripts/Machine/ MachineLights.cs
   Scripts/UI/      UiFactory.cs, DebugHud.cs, JobHud.cs, GradeScreen.cs, StormReportScreen.cs
   Scripts/Core/    ControlMap.cs, CameraRig.cs (Bootstrap branches by mode)
-  Scripts/Editor/  MachineImportReport.cs, MachinePrefabBuilder.cs, MachineMaterialFixer.cs
+  Scripts/Editor/  MachineModelValidator.cs, MachinePrefabBuilder.cs
   Shaders/         SnowSurface.shader (+ .hlsl includes), SnowParticle.shader
   Tests/EditMode/  SnowJobsTests, SnowTextureTests, ShaderCompileTests, MachineVisualTests
   Tests/PlayMode/  SnowPerfTests, DriveTests, ThrowLandingTests, GameFlowSmokeTests
 unity/Assets/Art/Models/Machines/   (gitignored) <roster id>/ exports + prefab; Resources/MachineArtRegistry.asset
-docs/plans/U0_RECON.md, docs/plans/handoff/, docs/art/machine-imports.md
+docs/plans/U0_RECON.md, docs/plans/handoff/, docs/art/machine-check.md
 ```
 
 ## Context discipline (every phase)
@@ -130,10 +133,10 @@ docs/plans/U0_RECON.md, docs/plans/handoff/, docs/art/machine-imports.md
 
 | Phase | What | Builds on | Model | Status |
 |---|---|---|---|---|
-| U0 | Recon: Burst-readiness of Core, CI limits, time, starter route, art handoff | `main` | Opus | |
-| U1 | Snow on screen: kernels as Burst jobs on the pinned grid, game clock, height texture, surface mesh + shader, SnowTest mode | U0 | Opus | |
-| U2 | Drive the blower: blocking, controls, MachineDriver, camera, ControllerTest mode | U1 | Opus | |
-| M1 | Machine models: import report, art catalog, prefab builder, visual factory with grey-box fallback | U2, models exported | Sonnet | |
+| U0 | Recon: Burst-readiness of Core, CI limits, time, starter route, art handoff | `main` | Opus | Done (R1–R11 folded into v1.2) |
+| U1 | Snow on screen: old model set out of git, kernels as Burst jobs on the pinned grid, game clock, height texture, surface mesh + shader, SnowTest mode | U0 | Opus | |
+| U2 | Drive the blower: blocking and the tether hook, controls, MachineDriver, camera, ControllerTest mode | U1 | Opus | |
+| M1 | Machine models: art catalog, model validator, prefab and registry builder, visual factory with grey-box fallback | U2, models in place | Sonnet | |
 | U3 | Throw and land: landing queue, plume, preview ring, clogs and shear pins | M1 | Opus | |
 | U4 | One full storm: route grid, job session, difficulty and cord, night lighting, zones, HUD, grade and storm report | U3 | Opus | |
 
@@ -214,20 +217,31 @@ Answer the Questions section (edit Locked decisions here if an answer changes on
 ### Before you paste the prompt
 
 - U0 merged and its questions answered. Branch `feature/u1-snow` off `origin/main`.
-- Goal line: the template with `<ID>` = U1, N = 6.
+- Goal line: the template with `<ID>` = U1, "U1-S0" through "U1-S6".
+- After S0 merges into your local copy (`git pull`), Unity deletes the old `Art/Machines` folder. The conformed set in `Art/Models/Machines` stays.
 
 ### Prompt to paste
 
 ````
-Read docs/plans/PLAYABLE_PROMPT_PLAN.md (Locked decisions: one copy of the snow, kernels, frame order, two clocks, surface mesh; Context discipline), docs/plans/U0_RECON.md (items 1, 2, 4, 8, 11 and the Risks) and docs/design/core-sim.md ("Snow", "What Unity has to do") before doing anything. U0 is complete. This is U1: snow on screen.
+Read docs/plans/PLAYABLE_PROMPT_PLAN.md (Locked decisions: one copy of the snow, kernels, slump, Bootstrap never references Levels, frame order, two clocks, surface mesh, storms at night; Code facts "From U0"; Context discipline), docs/plans/U0_RECON.md (items 1, 2, 4, 8, 11 and Risks R1–R4, R7, R11) and docs/design/core-sim.md ("Snow", "What Unity has to do") before doing anything. U0 is complete. This is U1: snow on screen.
 
-CRITICAL WORK STYLE: one commit per STEP ("U1-S<n>: <label>"), push after each, draft PR at S1, view-before-edit, ~150-line files, no batching. T1 (scripts/core-test.sh) before every commit; [CI-GATE] steps wait on scripts/ci-wait.sh. Never hand-edit .unity/.prefab/.asset/.mat/.meta. No new packages.
+CRITICAL WORK STYLE: one commit per STEP ("U1-S<n>: <label>"), push after each, draft PR at S0, view-before-edit, ~150-line files, no batching. T1 (scripts/core-test.sh) before every commit; [CI-GATE] steps wait on scripts/ci-wait.sh. Never hand-edit .unity/.prefab/.asset/.mat/.meta. No new packages.
+
+────────────────────────────────────────────────────────────
+STEP 0 — Superseded model exports out of git
+────────────────────────────────────────────────────────────
+
+`git rm -r` unity/Assets/Art/Machines/ and unity/Assets/Art/Machines.meta (the old numbered set, superseded by the conformed set in Art/Models/Machines/, which is already gitignored). Add `/unity/Assets/Art/Machines/` and its .meta to .gitignore under the machine-exports block. Touch nothing else. History is not rewritten.
+
+Commit: "U1-S0: remove superseded machine exports"
 
 ────────────────────────────────────────────────────────────
 STEP 1 — Per-cell kernels and the clock (Core)
 ────────────────────────────────────────────────────────────
 
-- Snow/SnowfallKernel.Apply, Snow/SettleKernel.Apply (settlement + melt) and Snow/CommitKernel.Apply: public static, Burst-compatible (blittable args, no allocations, no exceptions), lifted out of SnowGrid.StepSnowfall / StepSettleAndMelt / Commit. SnowGrid's steps call them. Fix whatever U0 item 1 found in SlumpKernel, DriftKernel and SnowFormulas. Results must be bit-identical: add a test that runs a seeded storm before and after on two grids and compares every cell exactly.
+- Snow/SnowfallKernel.Apply, Snow/SettleKernel.Apply (settlement + melt) and Snow/CommitKernel.Apply: public static, Burst-compatible (blittable args, no allocations, no exceptions), lifted out of SnowGrid.StepSnowfall / StepSettleAndMelt / Commit. SnowGrid's steps call them. AddSnow / RemoveSnow's math becomes static helpers that both the instance methods and the kernels call (one copy, R1). Fix whatever U0 item 1 found in SlumpKernel, DriftKernel and SnowFormulas.
+- SlumpKernel reads TanRepose from a per-cell scratch array computed once per slump step (R3), instead of calling Tan five times per cell.
+- Results must be bit-identical within Core: add a test that runs a seeded storm before and after on two grids and compares every cell exactly.
 - Data/TimeScale.cs (GameSecondsPerRealSecond = 10) and Sim/GameClock.cs (pure: real dt → game dt, storm hours, pause, fast-forward), with tests.
 - Sim/StormSchedule.cs: given storm hours and a game dt, says what runs this frame (precip rate, temp, wind; whether settle/melt and drift are due on their cadence, with drift's ≤ 300 s sub-steps; plow passes due). StormRunner is refactored to use it, and all existing tests stay green.
 
@@ -237,8 +251,9 @@ Commit: "U1-S1: kernels and game clock"
 STEP 2 — Pinned grid and snow jobs [CI-GATE]
 ────────────────────────────────────────────────────────────
 
-Scripts/Snow (asmdef SnowSim.Snow gains Unity.Burst, Unity.Collections, Unity.Mathematics, allowUnsafeCode): PinnedGrid (IDisposable: pins the SnowGrid's arrays, exposes NativeArray views with an AtomicSafetyHandle in Editor/dev, allocates scratch NativeArrays), and [BurstCompile] IJobParallelFor jobs that call only Core kernels: SlumpOutflowJob, SlumpApplyJob, DriftOutflowJob, DriftApplyJob, CommitJob, SnowfallJob, SettleMeltJob. SnowSteps.Schedule* chains them in StormRunner's order. If pinned views fail on CI, switch to the U0 fallback and say so in the PR.
-EditMode tests (Tests/EditMode/SnowJobsTests): on a seeded 128 × 96 grid with solids and slopes, each chain's output equals SnowGrid's reference step (≤ 1e-5 per cell); mass conserved by slump and drift; Dispose leaks nothing.
+Scripts/Snow (asmdef SnowSim.Snow gains Unity.Burst, Unity.Collections, Unity.Mathematics, allowUnsafeCode): PinnedGrid (IDisposable: pins the SnowGrid's arrays, exposes NativeArray views with an AtomicSafetyHandle in Editor/dev, allocates scratch NativeArrays), and [BurstCompile] IJobParallelFor jobs that call only Core kernels: SlumpTanJob (the TanRepose scratch), SlumpOutflowJob, SlumpApplyJob, DriftOutflowJob, DriftApplyJob, CommitJob, SnowfallJob, SettleMeltJob. SnowSteps.Schedule* chains them in StormRunner's order. PinnedGrid's views are Allocator.None: Dispose releases the safety handles, never calls Dispose() on a view, and unpins last (R2). If pinned views fail on CI, switch to the U0 fallback and say so in the PR.
+EditMode tests (Tests/EditMode/SnowJobsTests): on a seeded 128 × 96 grid with solids and slopes, each chain's output equals SnowGrid's reference step (≤ 1e-5 per cell, the ceiling for jobs vs Core; don't tighten it); mass conserved by slump and drift; Dispose leaks nothing.
+Read this step's first unity-ci log and record in the PR whether the runner has graphics (xvfb vs -nographics, R11): S4 and S5's texture and shader tests depend on it.
 
 Commit: "U1-S2: snow jobs"
 
@@ -246,7 +261,7 @@ Commit: "U1-S2: snow jobs"
 STEP 3 — SnowWorld [CI-GATE]
 ────────────────────────────────────────────────────────────
 
-Scripts/Snow/SnowWorld.cs (MonoBehaviour, one per scene): owns the SnowGrid, PinnedGrid, GameClock and a Storm; implements the Locked frame order (complete → a main-thread hook other systems register for machine ticks and the landing queue → plow passes via PlowPass.Apply → schedule slump every frame and storm steps per StormSchedule). Public API: Grid, Clock, CompleteJobs(), OnMainThreadTick event, Conditions. PlayMode test: a 20 × 20 m world fed a test storm for 60 real seconds keeps total mass equal to snowfall in minus melt out (≤ 0.1%).
+Scripts/Snow/SnowWorld.cs (MonoBehaviour, one per scene): owns the SnowGrid, PinnedGrid, GameClock and a Storm; implements the Locked frame order (complete → a main-thread hook other systems register for machine ticks and the landing queue → plow passes via PlowPass.Apply → schedule slump every frame and storm steps per StormSchedule). Public API: Grid, Clock, CompleteJobs(), OnMainThreadTick event, Conditions, AssertNoJobsRunning() — called before OnMainThreadTick and by every main-thread Core call on the grid (R2; a cheap check that throws in Editor and dev builds). PlayMode tests: a hook that runs while a job is scheduled fails loudly; a 20 × 20 m world fed a test storm for 60 real seconds keeps total mass equal to snowfall in minus melt out (≤ 0.1%).
 
 Commit: "U1-S3: SnowWorld"
 
@@ -264,7 +279,8 @@ STEP 5 — Surface mesh and snow shader [CI-GATE]
 
 - Scripts/Snow/SnowSurfaceMesh.cs: 64 × 64-cell chunk meshes built in code (one vertex per cell corner, 16-bit indices, bounds padded for the deepest snow), layer Environment. Bootstrap's 40 m Ground plane is not built in modes that have a SnowWorld.
 - Shaders/SnowSurface.shader (+ SnowSurfaceCommon.hlsl), hand-written URP: vertex displacement from _SnowSim_Height (SampleLevel), normals from central differences, passes ForwardLit (main light + additional lights + shadows), ShadowCaster, DepthOnly, DepthNormals. Look: snow coverage = smoothstep(BareDepth, 0.03 m, depth); bright, slightly blue-shadowed snow with soft wrap lighting; packed snow (density ≥ 400) greyer and smoother; bare cells a flat colour per SurfaceType (asphalt, concrete, pavers, gravel, lawn); fresh cut edges show their depth (no smoothing across a >5 cm step). Material created in code from Shader.Find.
-- EditMode ShaderCompileTests: the shader is found and ShaderUtil.ShaderHasError is false.
+- EditMode ShaderCompileTests: the shader is found and ShaderUtil.ShaderHasError is false (if S2 showed CI has no graphics, the test skips there with a clear message and becomes a LOCAL STEP via unityMCP run_tests).
+- Player builds need the shader included (R11): ProjectSettingsApplier adds every SnowSim shader to Always Included Shaders (LOCAL STEP: run *SnowSim/Apply Project Settings* and commit ProjectSettings/GraphicsSettings.asset). An EditMode test reads GraphicsSettings and fails if a SnowSim shader is missing.
 
 Commit: "U1-S5: surface mesh and shader"
 
@@ -272,9 +288,10 @@ Commit: "U1-S5: surface mesh and shader"
 STEP 6 — SnowTest mode, falling snow, perf, docs [CI-GATE]
 ────────────────────────────────────────────────────────────
 
-- Bootstrap branches by mode; Scripts/Levels/SnowTestScene.cs builds a 20 × 20 m yard in code: a driveway strip (asphalt), a lawn, a 15 cm curb, a car (solid cells + a grey box), a gentle slope, 10 cm of starting snow and a looping test storm with wind. A simple orbit camera (mouse) for now.
+- Bootstrap.Register(AppMode, Action<Transform>) (R4): Levels registers each mode's builder with [RuntimeInitializeOnLoadMethod]; Bootstrap never references Levels and builds light + ground when no builder is registered. Update BootstrapTests: the Ground plane is expected only in modes without a SnowWorld.
+- Scripts/Levels/SnowTestScene.cs builds a 20 × 20 m yard in code: a driveway strip (asphalt), a lawn, a 15 cm curb, a car (solid cells + a grey box), a gentle slope, 10 cm of starting snow and a looping test storm with wind. A simple orbit camera (mouse) for now.
 - Scripts/Snow/Snowfall.cs: falling snow as a ParticleSystem built in C#, rate from the storm's precip, drift with the wind, following the camera.
-- Debug keys in SnowTest: P drops a 1 m snow pile at the cursor's ground point (to watch slump), [ / ] change TimeScale, O toggles the overlay. Keys documented in the PR.
+- Debug keys in SnowTest: P drops a 1 m snow pile at the cursor's ground point (to watch slump), [ / ] change TimeScale, O toggles the overlay, N toggles night (sun down, one 4000 K point light on a pole over the driveway: most storms are at night, R7). Keys documented in the PR.
 - PlayMode SnowPerfTests: one full frame of jobs on a 200 × 200 grid completes under 4 ms × perf scale.
 - CLAUDE.md gains "### U1: snow on screen" under Invariants (pinned grid or fallback, frame order, texture channels, shader passes, modes). core-sim.md "What Unity has to do": mark what's done.
 
@@ -284,11 +301,11 @@ Commit: "U1-S6: SnowTest mode"
 FINAL ACCEPTANCE
 ────────────────────────────────────────────────────────────
 
-A1. git log shows U1-S1 through U1-S6.
+A1. git log shows U1-S0 through U1-S6.
 A2. scripts/core-test.sh passes (bit-identical test included); unity-ci green on the head.
-A3. (LOCAL, Dave in the Editor, or the Claude app via unityMCP for the tests) In SnowTest: snow falls and visibly settles; a dropped pile slumps into a cone; snow drifts on the car's lee side; the curb shows through as the snow thins; 60 fps or better at 1080p in the Editor.
+A3. (LOCAL, Dave in the Editor, or the Claude app via unityMCP for the tests) In SnowTest: snow falls and visibly settles; a dropped pile slumps into a cone; snow drifts on the car's lee side; the curb shows through as the snow thins; at night (N) the pole light lights the snow and its cut edges read clearly; 60 fps or better at 1080p in the Editor.
 
-Report: which grid approach shipped (pinned or fallback), job timings from the perf test, the LOCAL STEPS list, and git log. Mark the PR ready.
+Report: which grid approach shipped (pinned or fallback), whether CI has graphics, job timings from the perf test, the LOCAL STEPS list, and git log. Mark the PR ready.
 ````
 
 ### What you do after this prompt
@@ -320,7 +337,7 @@ CRITICAL WORK STYLE: one commit per STEP ("U2-S<n>: <label>"), push after each, 
 STEP 1 — Blocking, controls, tilt (Core)
 ────────────────────────────────────────────────────────────
 
-- Sim/MachineMotion.cs: Blocked(g, pose, stats) and the drive step's use of it inside MachineTick — the housing footprint and wheels can't enter Solid cells or leave the grid; the machine stops (no sliding along walls yet). Rerun EconomyAuditTests and the bot tests; any change in results is explained in the PR.
+- Sim/MachineMotion.cs: Blocked(g, pose, stats) and the drive step's use of it inside MachineTick — the housing footprint and wheels can't enter Solid cells or leave the grid; the machine stops (no sliding along walls yet). The same blocking path takes an optional tether (anchor point and length, null by default): a move that would put the handle beyond the length from the anchor is blocked. Nothing sets it until U4's cord (R10). Rerun EconomyAuditTests and the bot tests; any change in results is explained in the PR.
 - Sim/OperatorControls.cs: pure mapping from axes and buttons (push −1..1, turn −1..1, bail held, chute step, deflector step) to OperatorInput, using the machine's walk-speed and turn limits from MachineStats; chute and deflector targets step at a fixed rate while held.
 - MachinePose ground helpers: GroundTilt(g, pose, stats) → pitch and roll from the wheel and housing cells.
 Tests for each.
@@ -355,7 +372,7 @@ Commit: "U2-S4: camera"
 STEP 5 — ControllerTest mode [CI-GATE]
 ────────────────────────────────────────────────────────────
 
-Scripts/Levels/ControllerTestScene.cs: a 30 × 30 m yard: a two-car driveway, a front walk, a lawn, a curb, a parked car, a fence line; 25 cm of settled snow plus a 45 cm windrow across the driveway mouth (to make the engine lug); no snowfall by default (K toggles a storm). Scripts/UI/UiFactory.cs (uGUI from code, LegacyRuntime.ttf) and DebugHud.cs: rpm, housing %, ground speed, clog, stalls, slipping, depth ahead.
+Scripts/Levels/ControllerTestScene.cs: a 30 × 30 m yard: a two-car driveway, a front walk, a lawn, a curb, a parked car, a fence line; 25 cm of settled snow plus a 45 cm windrow across the driveway mouth (to make the engine lug); no snowfall by default (K toggles a storm); N toggles night with one pole light, as in SnowTest. Scripts/UI/UiFactory.cs (uGUI from code, LegacyRuntime.ttf) and DebugHud.cs: rpm, housing %, ground speed, clog, stalls, slipping, depth ahead.
 PlayMode DriveTests (scripted OperatorInput, no devices): 10 m forward with the bail held clears ≥ 90% of the cells in the housing's path to ≤ ClearDepth; driving at the car stops at its edge; the 45 cm windrow drops rpm and, shoved without the bail, stalls the engine.
 
 Commit: "U2-S5: ControllerTest"
@@ -387,48 +404,49 @@ Drive it for ten minutes. Write down every feel note (too fast, turns too sharp,
 
 ## M1 — Machine models
 
-> The other chat's models come into the game: an import report, a Core art catalog that maps the model's pivots to the grey-box names, an Editor script that builds a prefab per machine with URP materials, and a visual factory that uses the real model when it's on the machine and the grey box when it isn't (CI, and the MB4 until it's built). Number keys in ControllerTest swap machines.
+> The other chat's models come into the game. They already follow the grey-box contract (same pivot names, root, axes and scale) and have URP materials. M1 adds a Core art catalog, an Editor validator that proves each model meets the contract, a builder that makes a prefab per machine plus the art registry, and a visual factory that uses the real model when it's present and the grey box when it isn't (CI, and the MB4 until it's built). Number keys in ControllerTest swap machines.
 >
-> **Builds on:** U2. The WSnow18D (at least) exported by the other chat.
+> **Builds on:** U2. The conformed machine folders in `unity/Assets/Art/Models/Machines/<roster id>/`.
 
 ### Before you paste the prompt
 
-- U2 merged. Copy each finished machine export folder (FBX, textures, README) into `unity/Assets/Art/Models/Machines/<roster id>/` on your machine. Let Unity import them. These files stay out of git.
+- U2 merged. Make sure Unity has imported the nine machine folders (open the Editor once).
 - Branch `feature/m1-models` off `origin/main`.
 - Goal line: the template with `<ID>` = M1, N = 5.
 
 ### Prompt to paste
 
 ````
-Read docs/plans/PLAYABLE_PROMPT_PLAN.md (Locked decisions: machine models; Context discipline), docs/plans/U0_RECON.md (item 10), docs/asset-recon/machines.md and the U2 section of CLAUDE.md's Invariants before doing anything. U2 is complete. This is M1: bring the machine models in. The models are made elsewhere: never edit an FBX, GLB or texture, and never ask for re-exports to fix naming — map it here.
+Read docs/plans/PLAYABLE_PROMPT_PLAN.md (Locked decisions: machine models, storms at night; Context discipline), docs/plans/U0_RECON.md (items 10, 11) and the U2 section of CLAUDE.md's Invariants before doing anything. U2 is complete. This is M1: bring the machine models in. The models are made elsewhere: never edit an FBX, texture or the M_<id> materials. If a model breaks the contract, the validator says so and the factory falls back to the grey box; note it in the PR for Dave to send back to the modeling chat.
 
-Facts about the exports (from the modeling chat): FBX + GLB + 2048 PBR set (BaseColor, Normal, ORM, MetallicSmoothness, AO) + README per machine, +Z forward. Pivots: Rotor (the auger / ribbon), Impeller (two-stage), Chute with child Deflector, Bail and Bail2 (levers), Wheel_* (wheels), Track_L / Track_R (tracked), Rear (the Trackless MT7's articulated rear). No ChuteExit and no Handlebar node. Origin and scale aren't documented: STEP 1 measures them.
+The contract (from the modeling chat, Dec 7): folder Assets/Art/Models/Machines/<roster id>/ with <id>.fbx (Bake Axis Conversion ON), T_<id>_BaseColor/Normal/MetallicSmoothness/AO.png, M_<id>.mat (URP Lit), M_<id>_Lens.mat (emissive, machines with lights). Root on the ground at the housing's rear-center, +Z forward, +Y up, 1 unit = 1 m, every pivot with identity rotation. Pivots: AugerPivot (X), ChutePivot (Y) > DeflectorPivot (X) > ChuteExit (+Z = throw), Handlebar, WheelL (−X) / WheelR; extras ImpellerPivot (Z), BailL / BailR (X), Body (static); TrackL / TrackR on the Hondas; WheelFL/FR/RL/RR on the Mammoth; RearPivot > WheelRL/RR on the MT7. An optional LightsPivot. The MB4 isn't built.
 
-CRITICAL WORK STYLE: one commit per STEP ("M1-S<n>: <label>"), push after each, draft PR at S1, view-before-edit, ~150-line files, no batching. T1 before every commit; [CI-GATE] steps wait on scripts/ci-wait.sh. Prefabs, registry and models are written by Editor scripts into the gitignored Machines folder; nothing under it is committed except READMEs.
-
-────────────────────────────────────────────────────────────
-STEP 1 — Import report [CI-GATE]
-────────────────────────────────────────────────────────────
-
-Scripts/Editor/MachineImportReport.cs: menu "SnowSim/Report Machine Imports" plus a BatchSteps entry. For each folder under Assets/Art/Models/Machines/: the node hierarchy, every pivot name found, renderer bounds, the offset from the model origin to the housing's rear-center at ground level (housing = the front-most body bounds), the import scale (does 1 unit = 1 m against MachineRoster's clearing width?), the forward axis check, and the materials and textures found. It writes docs/art/machine-imports.md.
-LOCAL STEP for Dave (or the Claude app via unityMCP execute_menu_item): run "SnowSim/Report Machine Imports" and commit docs/art/machine-imports.md to this branch. Do not start STEP 2 until that file is on the branch (git pull); if it isn't, stop and ask.
-
-Commit: "M1-S1: import report"
+CRITICAL WORK STYLE: one commit per STEP ("M1-S<n>: <label>"), push after each, draft PR at S1, view-before-edit, ~150-line files, no batching. T1 before every commit; [CI-GATE] steps wait on scripts/ci-wait.sh. Prefabs and the registry are written by Editor scripts into the gitignored Machines folder; nothing under it is committed except READMEs.
 
 ────────────────────────────────────────────────────────────
-STEP 2 — Art catalog (Core)
+STEP 1 — Art catalog (Core)
 ────────────────────────────────────────────────────────────
 
-Data/MachineArtCatalog.cs: one MachineArt record per roster id, same order as MachineRoster (a test enforces it): Status (Model | GreyBoxOnly — the MB4 until it's built), the folder, a pivot map from roles to node names (Auger→Rotor, Impeller, Chute, Deflector, Bail, WheelL / WheelR (from Wheel_*: which ones), TrackL / TrackR, Rear), the root offset (m) and yaw fix from the report, the scale, the ChuteExit offset in Deflector space (from the report's chute geometry, else BlowerGeometry / MachineSpec chute length and diameter), the wheel radius for rolling, and a Lights anchor (position and aim of the machine's work lights, e.g. the WSnow18D's LED pods, from the report or the README; default: top-front of the housing, aimed 10° down) for U4's night lighting. Also BlowerGeometry.From(MachineSpec) if U0 found the grey box can only build the WSnow18D. Tests: every Model entry maps Auger, Chute, Deflector and either two wheels or two tracks; offsets within the machine's published size.
+Data/MachineArtCatalog.cs: one MachineArt record per roster id, same order as MachineRoster (a test enforces it): Status (Model | GreyBoxOnly — the MB4 until it's built), the running gear (TwoWheels, Tracks, FourWheels, Articulated), the wheel radius for rolling, the track scroll factor, and the lights fallback (offset and aim used when the model has no LightsPivot; default top-front of the housing, aimed 10° down). Also BlowerGeometry.From(MachineSpec) if U0 found the grey box can only build the WSnow18D. Tests: every roster id present; GreyBoxOnly has no running-gear assumptions; offsets within the machine's published size.
 
-Commit: "M1-S2: art catalog"
+Commit: "M1-S1: art catalog"
 
 ────────────────────────────────────────────────────────────
-STEP 3 — Prefab builder [CI-GATE]
+STEP 2 — Model validator [CI-GATE]
 ────────────────────────────────────────────────────────────
 
-Scripts/Editor/MachinePrefabBuilder.cs (menu "SnowSim/Build Machine Prefabs" + BatchSteps) and MachineMaterialFixer.cs: for each Model entry with a folder present: import settings (scale, no cameras/lights, read/write off, materials extracted); URP Lit materials from the PBR set (BaseColor sRGB; Normal as normal map; MetallicSmoothness → metallic map with smoothness in alpha; AO → occlusion; ORM unused unless MetallicSmoothness is missing); a prefab <id>.prefab whose root sits at the housing rear-center on the ground, +Z forward, with empty child transforms named AugerPivot, ChutePivot, DeflectorPivot, ChuteExit, WheelL, WheelR, Handlebar and Lights, parented so that rotating them rotates the model's own pivot nodes (alias children under the mapped nodes, or a MachineVisualRig component holding the mapped transforms — say which and why); then Machines/Resources/MachineArtRegistry.asset (a ScriptableObject: roster id → prefab), generated, never typed.
-LOCAL STEP for Dave (or unityMCP): run "SnowSim/Build Machine Prefabs"; nothing to commit (all gitignored). EditMode test (runs on CI with no models): the builder skips missing folders without errors.
+Scripts/Editor/MachineModelValidator.cs: menu "SnowSim/Validate Machine Models" plus a BatchSteps entry. For each roster id with a folder: the FBX is present and its importer has Bake Axis Conversion on; every required pivot for its running gear exists with identity rotation; the root is at the origin; the housing's renderer width matches MachineRoster's clearing width within 2 cm; ChuteExit's +Z points up and forward; M_<id>.mat is URP Lit with all four maps assigned (BaseColor sRGB, Normal as normal map, MetallicSmoothness linear, AO linear); whether a Lens material and a LightsPivot exist. It writes docs/art/machine-check.md (one row per machine, pass/fail per check) and never changes an asset.
+EditMode test (CI, no models): the validator runs on an empty folder without errors and reports every roster id as missing.
+LOCAL STEP for Dave (or the Claude app via unityMCP execute_menu_item): run "SnowSim/Validate Machine Models" and commit docs/art/machine-check.md to this branch.
+
+Commit: "M1-S2: model validator"
+
+────────────────────────────────────────────────────────────
+STEP 3 — Prefab and registry builder [CI-GATE]
+────────────────────────────────────────────────────────────
+
+Scripts/Editor/MachinePrefabBuilder.cs (menu "SnowSim/Build Machine Prefabs" + BatchSteps): for each machine that passes the validator, a prefab <id>.prefab in its folder: the model, a MachineVisualRig component holding references to the contract pivots (and LightsPivot or a Lights child at the catalog fallback), no colliders. Then Machines/Resources/MachineArtRegistry.asset (a ScriptableObject: roster id → prefab), generated by the script, never typed.
+LOCAL STEP for Dave (or unityMCP): run "SnowSim/Build Machine Prefabs"; nothing to commit (all gitignored). EditMode test (CI): the builder skips missing or failing folders without errors.
 
 Commit: "M1-S3: prefab builder"
 
@@ -436,8 +454,8 @@ Commit: "M1-S3: prefab builder"
 STEP 4 — Visual factory and swapping [CI-GATE]
 ────────────────────────────────────────────────────────────
 
-Scripts/Machine/MachineVisualFactory.cs: Create(rosterId) → the registry prefab when Resources.Load finds the registry and the prefab, after MachineVisualCheck confirms every required pivot exists; otherwise the grey box built from that machine's geometry, with one log line saying why. MachineDriver uses it. Tracks: scroll the track material's UV offset by ground speed instead of rolling wheels. Bail: Bail pivot pressed while the bail is held. ControllerTest: keys 1–9 and 0 swap to roster machine 1–10 (rig and visual); ride-on machines (Mammoth, MT7, MB4) only show for now — driving them is U6.
-EditMode MachineVisualTests (CI: no models): every roster id gives a visual with all pivots; a registry with a broken prefab falls back.
+Scripts/Machine/MachineVisualFactory.cs: Create(rosterId) → the registry prefab when Resources.Load finds the registry and the prefab; otherwise the grey box built from that machine's geometry, with one log line saying why. MachineDriver drives either through the same pivot names. Running gear: wheels roll by radius; tracks scroll their material's UV offset by ground speed (a material instance, never the shared M_<id>); the Mammoth's four wheels roll; the MT7's RearPivot articulates with turn rate (visual only). ImpellerPivot spins with rpm; BailL is pressed while the bail is held. ControllerTest: keys 1–9 and 0 swap to roster machine 1–10 (rig and visual); ride-on machines only show for now — driving them is U6.
+EditMode MachineVisualTests (CI: no models): every roster id gives a visual with all required pivots; a registry with a broken prefab falls back.
 
 Commit: "M1-S4: visual factory"
 
@@ -445,7 +463,7 @@ Commit: "M1-S4: visual factory"
 STEP 5 — Review stand and docs [CI-GATE]
 ────────────────────────────────────────────────────────────
 
-SnowTest key T lines up every available machine on a turntable row with a neutral sky, for a lighting check. CLAUDE.md "### M1: machine models" (export facts, the catalog, the alias rule, the registry path, the fallback, the two LOCAL menus); docs/asset-recon/machines.md status column updated from the catalog.
+SnowTest key T lines up every available machine on a row with a neutral sky and the night toggle (N), for a lighting check. CLAUDE.md "### M1: machine models" (the contract, the catalog, the validator and builder menus, the registry path, the fallback); docs/asset-recon/machines.md status column updated from the catalog.
 
 Commit: "M1-S5: review stand and docs"
 
@@ -455,14 +473,14 @@ FINAL ACCEPTANCE
 
 A1. git log shows M1-S1 through M1-S5.
 A2. T1 passes; unity-ci green on the head (grey-box path).
-A3. (LOCAL, Dave) After both menus: drive the real WSnow18D in ControllerTest — auger spins, chute and deflector turn, wheels roll, the plume origin (U3) will sit at the chute mouth; keys 1–9 show each built machine with correct scale and facing; the review stand shows materials that aren't black, shiny-plastic or inside-out.
+A3. (LOCAL, Dave) docs/art/machine-check.md is committed and every built machine passes, or the failures are listed for the modeling chat. After "Build Machine Prefabs": drive the real WSnow18D in ControllerTest (auger spins, chute and deflector turn, wheels roll); keys 1–9 show each built machine at the right scale and facing; tracks scroll on the Hondas; the review stand shows materials that look right by day and at night.
 
-Report: per machine one line (folder found, pivots mapped, offset), the alias approach chosen, the LOCAL STEPS list, and git log. Mark the PR ready.
+Report: the machine-check table, any contract failures to send back, the LOCAL STEPS list, and git log. Mark the PR ready.
 ````
 
 ### What you do after this prompt
 
-Run the two menus each time the other chat delivers a new or polished machine: drop the folder in, run "Report", then "Build Prefabs". If a new machine needs catalog numbers, paste its report lines into a short follow-up prompt ("add MachineArt for <id> from docs/art/machine-imports.md"). Merge.
+Each time the modeling chat delivers a new or re-polished machine: replace its folder, then run "Validate Machine Models" and "Build Machine Prefabs". If you'd like the work lights placed exactly, ask the modeling chat to add a `LightsPivot` node at the light lenses (and to give the Toro 38475 a lens). Merge.
 
 ---
 
@@ -480,7 +498,7 @@ Run the two menus each time the other chat delivers a new or polished machine: d
 ### Prompt to paste
 
 ````
-Read docs/plans/PLAYABLE_PROMPT_PLAN.md (Locked decisions: plume, preview; Context discipline), docs/plans/U0_RECON.md (items 3, 7) and docs/design/core-sim.md ("Machines", the throw paragraph) before doing anything. M1 is complete. This is U3: throw and land.
+Read docs/plans/PLAYABLE_PROMPT_PLAN.md (Locked decisions: plume, preview, starter route (the tally); Code facts "From U0"; Context discipline), docs/plans/U0_RECON.md (items 3, 7 and Risks R8, R9) and docs/design/core-sim.md ("Machines", the throw paragraph) before doing anything. M1 is complete. This is U3: throw and land.
 
 CRITICAL WORK STYLE: one commit per STEP ("U3-S<n>: <label>"), push after each, draft PR at S1, view-before-edit, ~150-line files, no batching. T1 before every commit; [CI-GATE] steps wait on scripts/ci-wait.sh. No new packages.
 
@@ -490,7 +508,7 @@ STEP 1 — Throw events and the landing queue (Core)
 
 - Sim/ThrowEvent.cs: what one tick's throw is (start, launch velocity, drag k, wind, landing center, direction, sigma, mass, landed density, flight time, stones).
 - MachineTick gains Step(…, List<ThrowEvent> outThrows) that does everything Run does except the splat; Run = Step + immediate Deposition.Splat, bit-identical to today (a test compares a seeded job before and after).
-- Sim/LandingQueue.cs: Enqueue(event, nowSeconds), ApplyDue(grid, nowSeconds, tally) splats events whose flight time has passed; InFlightKg. Tests: each event applies exactly once; grid mass + in-flight mass is conserved; order kept.
+- Sim/LandingQueue.cs: Enqueue(event, nowSeconds), ApplyDue(grid, nowSeconds, tally) splats events whose flight time has passed into the tally it's given (U4 passes the active job's; R8), so MachineRig's single readonly Tally stays only for the reference Run; InFlightKg. Tests: each event applies exactly once; grid mass + in-flight mass is conserved; order kept.
 - Sim/PlumeFit.cs: LinearDragFor(launch velocity, k, wind) → the linear damping per second that makes a particle under gravity land within 10% of Ballistics.Simulate's range; tests over every roster machine at powder, normal and wet densities.
 
 Commit: "U3-S1: throw events and landing queue"
@@ -558,7 +576,7 @@ Throw snow with every machine you have and judge it against real life. This is t
 ### Prompt to paste
 
 ````
-Read docs/plans/PLAYABLE_PROMPT_PLAN.md (Locked decisions: two clocks, starter route, difficulty, cord, storms at night; Context discipline), docs/plans/U0_RECON.md (items 4, 5, 6) and docs/design/core-sim.md ("World", "Career") before doing anything. U3 is complete. This is U4: one full storm.
+Read docs/plans/PLAYABLE_PROMPT_PLAN.md (Locked decisions: two clocks, slump, starter route, difficulty, cord, storms at night; Code facts "From U0"; Context discipline), docs/plans/U0_RECON.md (items 4, 5, 6 and Risks R3, R6, R7, R8, R10) and docs/design/core-sim.md ("World", "Career") before doing anything. U3 is complete. This is U4: one full storm.
 
 CRITICAL WORK STYLE: one commit per STEP ("U4-S<n>: <label>"), push after each, draft PR at S1, view-before-edit, ~150-line files, no batching. T1 before every commit; [CI-GATE] steps wait on scripts/ci-wait.sh. No new packages. Rerun EconomyAuditTests after any Core change that touches jobs.
 
@@ -567,7 +585,7 @@ STEP 1 — Route window and job session (Core)
 ────────────────────────────────────────────────────────────
 
 - Rasterizer.RouteWindow(district, lots, margin): the oriented window covering the given lots and the street between them. Any number of lots (the starter route is three; later routes add more), with a size guard that says when a window is too big for one grid (U6 chunks it).
-- Sim/JobSession.cs (+ partials): from a Company, a Storm and that storm's triggered jobs on one route: the grid (RouteWindow → Rasterize), zones and a LandingTally per job, arrival hour (the morning the jobs come due, per U0 item 4), deadlines, ActiveJob(pose) (the lot under the machine, else the nearest), Finish(jobId, gameHours) → JobMeasure.From + Settlement.SettleJob, Miss for jobs past deadline, Close → Settlement.CloseStorm with a StormReport.
+- Sim/JobSession.cs (+ partials): from a Company, a Storm and that storm's triggered jobs on one route: the grid (RouteWindow → Rasterize), zones and a LandingTally per job, arrival hour (Jobs.For has none, R8: the session pre-runs the storm and takes the first hour any route job's trigger depth is reached on its lot, per U0 item 4), deadlines, ActiveJob(pose) (the lot under the machine, else the nearest; the LandingQueue gets that job's tally), Finish(jobId, gameHours) → JobMeasure.From, then MinutesLate from the deadline and DamageHits from the rig's StoneLandings on that lot, then Settlement.SettleJob, and broken shear pins copied back to the OwnedMachine; Miss for jobs past deadline, Close → Settlement.CloseStorm with a StormReport.
 - Tests: the starter route on three seeds builds one grid holding all three lots; a session played by BotOperator (one machine, jobs in order) settles three jobs with grades in the range the economy audit expects; ActiveJob switches at lot lines.
 
 Commit: "U4-S1: route and job session"
@@ -577,7 +595,8 @@ STEP 2 — Difficulty and the extension cord (Core)
 ────────────────────────────────────────────────────────────
 
 - Data/Difficulty.cs: enum Normal, Hard, plus a DifficultyRules record (CordCuts: false on Normal, true on Hard). NewGame.Create takes a difficulty (default Normal) and stores it on the Company; existing tests and the economy audit stay green on Normal.
-- Data/CordSpec.cs (length 30.5 m, repair cost and time) and Gameplay/CordModel.cs: the outlet per lot (U0 item 5: an existing field or derived from the house/garage front), Plug(lotId), Unplug, Reach(pose) → slack or taut; a taut cord blocks further motion away from the outlet on every difficulty (MachineMotion consults it for electric machines only). Cut test, only when DifficultyRules.CordCuts: bail held and the housing footprint crosses the outlet→handle segment → motor stops, the cord needs repair (cash and game minutes).
+- MachineSpec gains PowerSource (Gas, Corded); the WSnow18D is Corded (R10). Corded machines keep the engine model (bog and stall) but use no fuel and restart instantly.
+- Data/CordSpec.cs (length 30.5 m, repair cost and time) and Gameplay/CordModel.cs: the outlet per lot derived from its Garage feature (there's no lot field; R10), Plug(lotId), Unplug, Reach(pose) → slack or taut; when plugged in, the cord sets U2's tether (outlet, length) on a Corded machine, so a taut cord blocks further motion away from the outlet on every difficulty. Cut test, only when DifficultyRules.CordCuts: bail held and the housing footprint crosses the outlet→handle segment → motor stops, the cord needs repair (cash and game minutes).
 Tests: reach, taut stop, cut on Hard, never cut on Normal for the same path, gas machines unaffected.
 
 Commit: "U4-S2: difficulty and cord"
@@ -594,9 +613,10 @@ Commit: "U4-S3: Game mode street"
 STEP 4 — Night and lights [CI-GATE]
 ────────────────────────────────────────────────────────────
 
-Most storms come overnight, so the street has to work in the dark.
-- Core (T1 tests): Data/LightingSpec.cs (streetlight spacing and height, lumens and colour temperature for streetlights, porch lights and machine work lights, the shadow-casting budget) and World/SkyModel.cs: sun direction and intensity, sky and ambient colour, and an exposure target from the storm's clock (latitude fixed for the Bay Area, the storm's date), dimmed by cloud and snowfall rate. World/StreetLights.cs: pole positions along the route's curbs from the District (U0 item 5), at LightingSpec spacing, staggered across the street, plus one porch light per house front.
-- Unity: Scripts/Levels/SkyLighting.cs drives the Sun light, RenderSettings ambient and a procedural sky colour from SkyModel each frame (no HDRI until S1). StreetLighting.cs builds grey-box poles (cylinder + head) with URP spot lights pointing down, and porch point lights that switch on at dusk; only the nearest LightingSpec.ShadowBudget streetlights cast shadows, re-picked as you walk. Scripts/Machine/MachineLights.cs puts the machine's work lights on its Lights anchor (M1 catalog; grey-box default), toggled with L and on automatically at night; the WSnow18D's lights are LED-white and narrow. Falling snow (U1 Snowfall) and the plume (U3) are lit by these lights through URP additional lights; check the URP asset's additional-light limit and per-object light count from U0 item 11, and if they must change, write it into UrpSettingsApplier as a LOCAL STEP (never hand-edit the asset).
+About 93% of storms run mostly in the dark (R7), so the street has to work at night.
+- Core (T1 tests): every machine has stock work lights (Dave, Dec 7; R6). MachineStats.HasLight becomes a LightLevel (Stock, Upgraded) that SpecResolver resolves into LightRange and LightIntensity. Accessory.LedLight keeps its $60 price and becomes "Upgraded lights" (brighter, reaching further; label and description updated in Upgrades.cs). Rerun EconomyAuditTests and explain any change.
+- Core: Data/LightingSpec.cs (streetlight spacing and height, lumens and colour temperature for streetlights, porch lights and machine work lights, the shadow-casting budget) and World/SkyModel.cs: sun direction and intensity, sky and ambient colour, and an exposure target from the storm's clock (latitude fixed for the Bay Area, the storm's date), dimmed by cloud and snowfall rate. World/StreetLights.cs: pole positions along the route's curbs from the District (U0 item 5), at LightingSpec spacing, staggered across the street, plus one porch light per house front.
+- Unity: Scripts/Levels/SkyLighting.cs drives the Sun light, RenderSettings ambient and a procedural sky colour from SkyModel each frame (no HDRI until S1). StreetLighting.cs builds grey-box poles (cylinder + head) with URP spot lights pointing down, and porch point lights that switch on at dusk; only the nearest LightingSpec.ShadowBudget streetlights cast shadows, re-picked as you walk. Scripts/Machine/MachineLights.cs puts the machine's work lights at its LightsPivot, else the Lights child M1's prefab builder placed from the catalog fallback (grey box: the default), with range and intensity from MachineStats' LightLevel, toggled with L and on automatically at night; the M_<id>_Lens material's emission follows the lights; the WSnow18D's lights are LED-white and narrow. Falling snow (U1 Snowfall) and the plume (U3) are lit by these lights through URP additional lights; check the URP asset's additional-light limit and per-object light count from U0 item 11, and if they must change, write it into UrpSettingsApplier as a LOCAL STEP (never hand-edit the asset).
 - The HUD clock shows the time of day; ControllerTest gains N to jump the clock to 2 a.m. for checks.
 PlayMode test: at 2 a.m. the scene has the expected streetlight count, no more than the shadow budget casting shadows, and machine lights on; at noon, streetlights and machine lights are off.
 
@@ -622,7 +642,7 @@ Commit: "U4-S6: grades and storm report"
 STEP 7 — Smoke test and docs [CI-GATE]
 ────────────────────────────────────────────────────────────
 
-PlayMode GameFlowSmokeTests: Game mode on a fixed seed with BotOperator driving the rig through MachineDriver (no input devices), game clock at 600× for the test: finishes the first job with ≥ 3 stars, reaches the storm report, and Next storm builds a new route without errors or leaks. CLAUDE.md "### U4: first storm" (GameFlow states, JobSession, difficulty rules, cord rules, lighting and the shadow budget, HUD keys); core-sim.md "What Unity has to do" all ticked except the career screens.
+PlayMode GameFlowSmokeTests: Game mode on a fixed seed with BotOperator driving the rig through MachineDriver (no input devices), game clock at 600× for the test: finishes the first job with ≥ 3 stars, reaches the storm report, and Next storm builds a new route without errors or leaks. PlayMode SnowPerfTests gains a route-size case (R3: the starter window's real size, ≈ 660 × 450 cells): one frame of snow jobs under 8 ms × perf scale; if it fails, report the timings and stop before tuning. CLAUDE.md "### U4: first storm" (GameFlow states, JobSession, difficulty rules, cord rules, lighting and the shadow budget, HUD keys); core-sim.md "What Unity has to do" all ticked except the career screens.
 
 Commit: "U4-S7: smoke test and docs"
 
@@ -650,6 +670,8 @@ Play three storms. That's the first playable game. List what's missing to make t
 3. **Cord (U4):** cord cuts only on the Hard setting (the 100 ft length is kept; change CordSpec if it feels wrong).
 4. **Starter route (U4):** all three neighbors on one street, one grid, built so routes can grow.
 5. **Night storms (U4):** add the lights now (U4-S4).
+6. **Old model set (from U0's R5):** remove the numbered `Art/Machines` set from git (U1-S0); the conformed set stays gitignored, so CI uses the grey box.
+7. **Work lights (from U0's R6):** every machine has stock lights; the $60 LED accessory becomes Upgraded lights, brighter and reaching further (U4-S4).
 
 ## Deferred (not in this plan)
 
