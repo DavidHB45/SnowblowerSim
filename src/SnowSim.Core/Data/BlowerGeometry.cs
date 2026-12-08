@@ -29,7 +29,24 @@ namespace SnowSim.Core.Data
             ChuteLength = chuteLength;
         }
 
-        /// <summary>22-inch single-stage walk-behind (the starter machine).</summary>
+        /// <summary>
+        /// Tier 1 starter: Westinghouse WSnow18D, 18 in corded-electric single-stage.
+        /// Width, intake height and wheel size are the published specs; the rest is read off photos.
+        /// </summary>
+        public static readonly BlowerGeometry WSnow18D = new BlowerGeometry(
+            housingWidth: 18f * 0.0254f,   // 18 in clearing width
+            housingHeight: 10f * 0.0254f,  // 10 in intake height
+            housingDepth: 0.30f,
+            wheelDiameter: 6f * 0.0254f,   // 6 in wheels
+            handlebarHeight: 0.95f,
+            handleReach: 0.60f,
+            chuteDiameter: 0.12f,
+            chuteLength: 0.30f);
+
+        /// <summary>
+        /// Generic 22-inch single-stage from the September plan. Kept only so older code and tests
+        /// still compile; new code uses <see cref="WSnow18D"/> or <see cref="MachineRoster"/>.
+        /// </summary>
         public static readonly BlowerGeometry SingleStage22 = new BlowerGeometry(
             housingWidth: 0.56f,    // 22 in
             housingHeight: 0.30f,

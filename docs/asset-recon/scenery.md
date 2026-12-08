@@ -1,9 +1,20 @@
-# Scenery shopping list (free / CC0 first)
+# Scenery shopping list
 
-Everything here is downloaded **on Dave's machine** by `scripts/fetch-thirdparty.sh` from
-`unity/Assets/ThirdParty/manifest.json`. The cloud container cannot reach these hosts
-(Poly Haven, ambientCG and Sketchfab are all blocked by its egress policy). Imported files land in
-`unity/Assets/ThirdParty/<source>/<id>/` and are never edited. Wrappers and material overrides go in
+Scenery is downloaded or bought, never modeled (machines are the exception: Claude builds those,
+see `machines.md`). Four sources:
+
+1. **Quixel Megascans via Fab**: rock, ice, snow-covered plants, pavement, curbs, ground scatter.
+   Free on Fab under the Fab Standard License, which allows use in any engine, Unity included.
+   Claim assets in the Fab library, download the Unity/FBX + 4k texture export on Dave's machine.
+2. **Poly Haven** (CC0): HDRIs for sky and ambient light; asphalt, concrete, brick textures.
+3. **ambientCG** (CC0): snow, asphalt, concrete, brick, siding materials.
+4. **One or two paid suburban neighborhood packs** (Unity Asset Store or Fab): houses, garages,
+   fences, mailboxes, street lamps, parked cars. Pick for real scale and PBR materials over count.
+
+Poly Haven and ambientCG are downloaded by `scripts/fetch-thirdparty.sh` from
+`unity/Assets/ThirdParty/manifest.json`. Fab and Asset Store items are downloaded by hand (they need
+Dave's account). The cloud container can reach none of these hosts. Everything lands in
+`unity/Assets/ThirdParty/<source>/<id>/` and is never edited. Wrappers and material overrides go in
 `unity/Assets/Art/`. Record every asset in `LICENSES-AND-ATTRIBUTION.md`.
 
 ## What photorealism needs (the bar for every pick)
@@ -17,55 +28,46 @@ Everything here is downloaded **on Dave's machine** by `scripts/fetch-thirdparty
   material wrapper.
 - **HDRIs:** unclipped, 4k for lighting (8k+ only if used as a visible backdrop). Prefer overcast
   or snowy captures so sky, ambient and snow albedo agree.
-- **Licenses:** CC0 preferred; CC-BY only with the attribution recorded. No NC/ND licenses.
+- **Licenses:** CC0, the Fab Standard License, or a paid Asset Store/Fab license. CC-BY only with
+  the attribution recorded. No NC/ND licenses.
 
 ## Sources and exact search terms
 
+### Fab / Megascans (fab.com, filter *Megascans*)
+- **Surfaces:** `snow`, `fresh snow`, `packed snow`, `ice`, `asphalt`, `concrete sidewalk`,
+  `curb`, `brick pavers`, `frozen ground`.
+- **3D assets:** `curb`, `rock`, `boulder`, `snowy rock`.
+- **Plants:** `shrub`, `boxwood`, `juniper`, `dead grass`, `bare tree` (winter variants first).
+
 ### Poly Haven (polyhaven.com): all CC0
 - **HDRIs.** Search `snowy`, `winter`, `overcast`. Browse *Skies > Overcast*.
-- **Textures.** Search `snow`, `asphalt`, `concrete`, `pavement`, `brick`, `wood siding` / `planks`,
-  `gravel`.
+- **Textures.** Search `snow`, `asphalt`, `concrete`, `pavement`, `brick`, `gravel`.
 
 ### ambientCG (ambientcg.com): all CC0
 - **Materials** (4K-JPG zip). Search `Snow`, `Asphalt`, `Concrete`, `PavingStones`, `Bricks`,
-  `WoodSiding`, `Planks`, `Gravel`, `Ground` (for frozen dirt/verges).
+  `WoodSiding`, `Gravel`.
 
-### Sketchfab (sketchfab.com): filter *Downloadable* + license *CC0* (CC-BY acceptable if logged)
-- Models: `suburban house`, `garage`, `fence`, `mailbox`, `bare tree`, `pickup truck`,
-  `street lamp`, `storefront`.
-- Check each for real scale, triangle count, and PBR textures before adding it to the manifest.
+### Neighborhood packs (Unity Asset Store or Fab, paid)
+- Search `suburban`, `american neighborhood`, `residential houses`, `modular house`,
+  `town street`. Must ship URP materials (or plain PBR textures), real scale, LODs.
+- Need from the pack(s): detached houses with garages, a small strip mall or storefront row,
+  fences, mailboxes, street lamps, parked cars and pickups.
 
-## Per environment
+## Per route stage
 
-### Suburban (driveways, sidewalks)
-| Need | Poly Haven | ambientCG | Sketchfab (CC0) |
+The company's routes grow in five stages; each needs a little more of the city.
+
+| Stage | Surfaces to clear | Scenery needed | Sources |
 |---|---|---|---|
-| Sky / lighting | `snowy_park_01` (overcast, bare trees), `snow_field_puresky` | — | — |
-| Driveway | `asphalt_snow` (snow-dusted asphalt) | `Asphalt006` | — |
-| Sidewalk | `pavement_03`, `gravel_concrete_04` | search `Concrete`, `PavingStones` | — |
-| House walls | search `brick`, `wood siding` | `Bricks066`, search `WoodSiding` | `suburban house`, `garage` |
-| Props | — | — | `fence`, `mailbox`, `bare tree`, `pickup truck` |
-| Snow surface | search `snow` | `Snow006`, `Snow005` | — |
+| 2–3 driveways | driveways, front walks | 3 houses, lawns, mailboxes, one street | pack houses; Poly Haven `asphalt_snow`, `pavement_03`; ambientCG `Asphalt006`, `Snow006` |
+| Cul-de-sac | driveways, sidewalks, bulb | 8–10 houses, parked cars, shrubs | pack; Megascans shrubs and curbs |
+| HOA | shared walks, paths, mailbox kiosks, small lot | clubhouse or gate, path lighting | pack; Megascans pavers, plants |
+| Commercial lots | parking lots, storefront sidewalks | strip mall, lot lighting, islands, cars | pack storefronts; ambientCG `Bricks038`, `Bricks066` |
+| City contracts | streets, municipal lots, airport apron (MB4) | main street, lamps, larger open pavement | pack street kit; Megascans asphalt and curbs |
 
-### Rural / Mountain (long lanes, gravel, deep snow)
-| Need | Poly Haven | ambientCG | Sketchfab (CC0) |
-|---|---|---|---|
-| Sky / lighting | `snowy_forest` (overcast), `snowy_hillside_02` (overcast), `snowy_field` (sun) | — | — |
-| Lane | `gravel_concrete_04`, search `gravel` | search `Gravel` | — |
-| Buildings | search `wood siding`, `planks` | search `WoodSiding`, `Planks` | `garage` (barn/shed), `fence` |
-| Props | — | — | `bare tree`, `pickup truck`, `mailbox` |
-| Snow surface | search `snow` | `Snow010A`, `Snow006` | — |
-
-### Main Street (sidewalks, storefronts, lamps)
-| Need | Poly Haven | ambientCG | Sketchfab (CC0) |
-|---|---|---|---|
-| Sky / lighting | `winter_sky` (clear), `snowy_park_01` (overcast) | — | — |
-| Street | `asphalt_snow` | `Asphalt006` | — |
-| Sidewalk | `pavement_03` | search `PavingStones`, `Concrete` | — |
-| Facades | search `brick` | `Bricks038`, `Bricks066` | `storefront` |
-| Props | — | — | `street lamp`, `bare tree`, `pickup truck` |
-| Snow surface | search `snow` | `Snow005` | — |
+Sky and lighting for every stage: Poly Haven `snowy_park_01`, `snow_field_puresky`, `winter_sky`
+(overcast or snowy captures first). Snow surface reference: ambientCG `Snow005`, `Snow006`, `Snow010A`.
 
 IDs in `code` were checked against the source sites (via web search) on 2026-09-24 and are in
-`unity/Assets/ThirdParty/manifest.json`. "search …" entries still need a pick; add the chosen ID to the
-manifest.
+`unity/Assets/ThirdParty/manifest.json`. Fab and pack picks are added to
+`LICENSES-AND-ATTRIBUTION.md` when downloaded.

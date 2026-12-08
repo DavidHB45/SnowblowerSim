@@ -1,6 +1,12 @@
 # CLAUDE.md — SnowblowerSim
 
-SnowblowerSim (working title) is a photorealistic, level-based, third-person snowblowing simulator for PC/Steam, built in Unity 6 LTS with the Universal Render Pipeline (URP) and C#. You start with a single-stage walk-behind blower and clear driveways, sidewalks, and paths against a clock while snow keeps falling; clearing ≥95% of the must-clear area before time runs out unlocks the next level. Money earned buys component upgrades (engine, paddles/auger, drive, chute) and eventually bigger machines (single-stage → two-stage → tracked two-stage → three-stage) across 20 levels in 3 environments (suburban, rural/mountain, small-town main street). The two things that matter most, in order: (1) **snow movement** — how snow is cut, ingested, thrown, lands, piles, and slumps, with every upgrade visibly changing throw distance, arc, bog-down depth, and walking speed into snow; (2) **photorealism** of the blower and the scene. Everything else exists to serve those two.
+SnowblowerSim (working title) is a photorealistic, third-person snowblowing career game for PC/Steam, built in Unity 6 LTS with the Universal Render Pipeline (URP) and C#. It is Dave's personal game, not for release, so real makes, models and logos are fine. **You own a snow-removal company.** You start with a small corded-electric blower and 2–3 neighbors' driveways; every storm you clear your route hands-on while snow keeps falling, get paid, and spend on upgrades and bigger machines. Routes grow with the fleet: **2–3 driveways → a cul-de-sac → an HOA → commercial lots → city contracts**, and hiring crews to run routes is where the business side comes in. The goal is to become the best snowblowing company in the city. The machines are Dave's **10-machine roster** (`src/SnowSim.Core/Data/MachineRoster.cs`), in unlock order: Westinghouse WSnow18D → Toro 38475 → Ariens 920036 → Toro 39961 → Toro 38844 → Honda HSS1332ATD → Honda HSM1336i → Ariens Mammoth with 36" head → Trackless MT7 with blower → M-B Equipment MB4 airport blower. The two things that matter most, in order: (1) **snow movement**: how snow is cut, ingested, thrown, lands, piles, and slumps, with every machine and upgrade visibly changing throw distance, arc, bog-down depth, and walking speed into snow; (2) **photorealism** of the machines and the scene. Everything else exists to serve those two.
+
+## Where the art comes from
+
+- **Machines are built by Claude.** Each roster machine is modeled by script in headless Blender in Claude's own workspace (nothing for Dave to install), from Dave's photos and the published specs, with real branding. Machines share as many parts as possible (one single-stage builder, one two-stage builder, shared wheels/tracks/handles) to keep the work small. Output per machine: FBX + GLB + baked PBR textures + a Unity README, with the same named pivots as the grey-box blower (see Invariants). Model source scripts go in `art/machines/` (text, in git); baked outputs are imported by Dave into `unity/Assets/Art/Models/Machines/<roster id>/` and stay out of git.
+- **Scenery is downloaded or bought, never modeled.** Quixel Megascans via Fab (Fab Standard License, usable in Unity) for rock, ice, snowy plants, pavement and curbs; Poly Haven and ambientCG (CC0) for HDRIs and asphalt/concrete/brick textures; one or two paid suburban neighborhood packs (Unity Asset Store or Fab) for houses and streets. See `docs/asset-recon/scenery.md`.
+- **Snow is code.** Surface shader, cut edges, tracks, throw plume, falling snow: all hand-written, per the rules below.
 
 ## Where the work runs (read this first — it shapes everything)
 
@@ -17,7 +23,7 @@ Consequences that are baked into the plan:
 - **Two code homes.** `src/SnowSim.Core/` is a plain .NET class library (netstandard2.1, zero UnityEngine references) holding every formula: intake sweep, power budget, ballistics, deposition, slump, zone rasterization, payout, spec resolver. It compiles and tests in the container in seconds. The Unity project at `unity/` includes the same source files by reference (a UPM local package pointing at `src/SnowSim.Core`), so Unity and Burst compile the identical code. Nothing in Core may `using UnityEngine`; it uses its own tiny `float2/float3` structs or `System.Numerics` — P0 decides and pins it.
 - **No visual authoring tools.** No Shader Graph, no VFX Graph — those are binary-ish JSON assets Claude cannot write reliably without the Editor. Shaders are **hand-written HLSL/ShaderLab** (URP). Particles are **`ParticleSystem` configured entirely from C#** or **`Graphics.RenderMeshIndirect`** instanced quads fed from a GraphicsBuffer. Both are text and testable for compile.
 - **Scenes and prefabs are built by code.** One hand-made scene (`Boot.unity`, created by you once in P0) holds a single `Bootstrap` component. Everything else — test scenes, grey-box blower, environment kits, terrain, cameras, UI — is constructed at runtime or by Editor scripts. When a phase needs an Editor script run (import settings, prefab save, screenshot harness), it is marked **LOCAL STEP**: Claude writes the script and opens the PR; you pull, run it in the Editor, commit the result to the same branch.
-- **Big binary assets never enter git.** `Assets/ThirdParty/` is gitignored except `*.license.txt` and a `manifest.json`. Fetch scripts run on your machine; CI only needs what compiles.
+- **Big binary assets never enter git.** `Assets/ThirdParty/` is gitignored except `*.license.txt` and a `manifest.json`; Claude-built machine exports under `Assets/Art/Models/Machines/` are gitignored except their READMEs. Fetch scripts run on your machine; CI only needs what compiles.
 - **Every phase is one PR.** Claude works on the phase branch, one commit per STEP, pushes after each STEP, opens a draft PR at STEP 1, and marks it ready at the last STEP. You do the LOCAL STEPs and the FINAL ACCEPTANCE on that branch, then merge. `main` is always green.
 
 ## Working rules (apply to every phase)
@@ -34,7 +40,7 @@ Repo-wide. Claude Code must follow these in every phase:
 - **No new packages beyond those named in the phase prompt.** If a phase seems to need one, stop and ask.
 - **Snow sim is CPU-side, Burst-compiled, on NativeArrays.** Never move sim logic into shaders or compute. The GPU only renders what the CPU computed.
 - **Formulas live in `src/SnowSim.Core`, never in MonoBehaviours.** Each is a static pure method with an xUnit test in the container. Unity-side code (jobs, MonoBehaviours) only calls them. If a Burst job needs the math, the Core method must be Burst-compatible (blittable args, no allocations, no exceptions).
-- **Tuning data lives in `src/SnowSim.Core/Data/` as plain C# records, not in ScriptableObjects.** Machine specs, upgrade values, level definitions, weather profiles, economy rates. Reason: the Inspector is not available from the cloud, and plain records are testable in T1 (the difficulty audit is an xUnit test). ScriptableObjects are used only where Unity needs asset references (prefabs, materials, audio clips), and those are generated by a `ScriptableObjectFactory` Editor script — a LOCAL STEP — never typed in by hand.
+- **Tuning data lives in `src/SnowSim.Core/Data/` as plain C# records, not in ScriptableObjects.** Machine specs (the roster), upgrade values, route and contract definitions, weather profiles, economy rates. Reason: the Inspector is not available from the cloud, and plain records are testable in T1 (the difficulty audit is an xUnit test). ScriptableObjects are used only where Unity needs asset references (prefabs, materials, audio clips), and those are generated by a `ScriptableObjectFactory` Editor script — a LOCAL STEP — never typed in by hand.
 - **Units are SI.** Meters, kilograms, seconds, watts, radians internally. Convert to inches/hp/mph only in UI.
 - **Never hand-edit `.unity`, `.prefab`, `.asset`, `.mat`, or `.meta` YAML.** Write an Editor script and mark a LOCAL STEP.
 - **Never touch `Assets/ThirdParty/`.** Imported assets live there untouched with their license files. Wrappers and material overrides live in `Assets/Art/`.
@@ -57,8 +63,14 @@ Repo-wide. Claude Code must follow these in every phase:
   (`x,y[,z]`, `+ - *`, `Dot`, `Length`, `LengthSq`, `Lerp`). No `System.Numerics`. Convert to/from
   `Unity.Mathematics.float3` at the Unity boundary.
 - **Core data:** `SnowSim.Core.Data.BlowerGeometry` (blittable readonly struct, meters);
-  `BlowerGeometry.SingleStage22` = housing 0.56 W × 0.30 H × 0.40 D, wheels 0.20 dia, handlebar
-  1.00 high / 0.65 behind housing, chute 0.15 dia × 0.35 long.
+  `BlowerGeometry.WSnow18D` is the starter and the grey-box default = housing 0.457 W × 0.254 H ×
+  0.30 D (18 in × 10 in), wheels 0.152 dia (6 in), handlebar 0.95 high / 0.60 behind housing, chute
+  0.12 dia × 0.30 long. `SingleStage22` (September plan) is kept only for compatibility.
+- **Machine roster:** `SnowSim.Core.Data.MachineRoster.All` = 10 `MachineRosterEntry` records in
+  unlock order (Tier 1–10), each with a kebab-case `Id` (also the model folder name), make, model,
+  `MachineClass`, `MachineDrive`, clearing width, intake height and throw distance in SI (null where
+  the maker doesn't publish it), and engine text. `MachineRoster.Starter` = Westinghouse WSnow18D.
+  Change the ladder here, nowhere else.
 - **Assemblies (asmdef names):** `SnowSim.Snow`, `SnowSim.Machine`, `SnowSim.Throw`, `SnowSim.Zones`,
   `SnowSim.Weather`, `SnowSim.Economy`, `SnowSim.Levels`, `SnowSim.UI`, `SnowSim.CoreRuntime`
   (folder `Scripts/Core`; *not* `SnowSim.Core`, which is the package), `SnowSim.Editor` (Editor-only),
@@ -96,13 +108,12 @@ scripts/
   core-test.sh                T1: dotnet build + test of src/
   ci-wait.sh                  T2: wait on the latest Actions run for this branch
   unity-version.sh            CI helper: reads m_EditorVersion from ProjectVersion.txt
-  sketchfab-search.py         asset recon (stdlib only)
   fetch-thirdparty.sh         downloads unity/Assets/ThirdParty/manifest.json entries (owner's machine only)
 src/
   SnowSim.Core/               netstandard2.1 class library, zero UnityEngine refs; also a local UPM
                               package (com.harris.snowsim.core) consumed by unity/
     Math/Float3.cs            blittable float2/float3 (no System.Numerics)
-    Data/                     tuning data as plain C# records (added in later phases)
+    Data/                     tuning data as plain C# records (BlowerGeometry, MachineRoster, ...)
   SnowSim.Core.Tests/         net8.0 xUnit tests for Core (T1)
 unity/                        Unity 6 LTS URP project (ProjectSettings/ and Boot.unity are Editor-authored)
   Packages/manifest.json
@@ -115,9 +126,10 @@ unity/                        Unity 6 LTS URP project (ProjectSettings/ and Boot
       Tests/PlayMode/         SnowSim.Tests.PlayMode
       Shaders/                hand-written HLSL/ShaderLab (URP)
       Scenes/Boot.unity       the only hand-made scene; holds the Bootstrap component
-    Art/{Materials,Models}/   wrappers and material overrides for third-party art
+    Art/{Materials,Models}/   wrappers, material overrides; Models/Machines/<roster id>/ = Claude-built machines
     ThirdParty/               gitignored except manifest.json and *.license.txt — never edit
-docs/asset-recon/             blower + scenery shopping lists, license/attribution register
+art/machines/                 Blender build scripts for the roster machines (added as each machine is built)
+docs/asset-recon/             machine roster status, scenery shopping list, license/attribution register
 ```
 
 ---
