@@ -2,11 +2,14 @@
     "name": "SnowSim.Snow",
     "rootNamespace": "SnowSim.Snow",
     "references": [
-        "SnowSim.Core"
+        "SnowSim.Core",
+        "Unity.Burst",
+        "Unity.Collections",
+        "Unity.Mathematics"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
-    "allowUnsafeCode": false,
+    "allowUnsafeCode": true,
     "overrideReferences": false,
     "precompiledReferences": [],
     "autoReferenced": true,

@@ -14,7 +14,10 @@
         "SnowSim.Levels",
         "SnowSim.UI",
         "SnowSim.CoreRuntime",
-        "SnowSim.Editor"
+        "SnowSim.Editor",
+        "Unity.Burst",
+        "Unity.Collections",
+        "Unity.Mathematics"
     ],
     "includePlatforms": [
         "Editor"

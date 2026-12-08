@@ -13,7 +13,10 @@
         "SnowSim.Economy",
         "SnowSim.Levels",
         "SnowSim.UI",
-        "SnowSim.CoreRuntime"
+        "SnowSim.CoreRuntime",
+        "Unity.Burst",
+        "Unity.Collections",
+        "Unity.Mathematics"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
