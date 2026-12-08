@@ -1,8 +1,9 @@
 ﻿<Solution>
-  <Project Path="SnowSim.Tests.PlayMode.csproj" />
   <Project Path="SnowSim.Core.csproj" />
+  <Project Path="SnowSim.Tests.PlayMode.csproj" />
   <Project Path="SnowSim.Editor.csproj" />
   <Project Path="SnowSim.Tests.EditMode.csproj" />
   <Project Path="SnowSim.CoreRuntime.csproj" />
   <Project Path="SnowSim.Machine.csproj" />
+  <Project Path="SnowSim.Editor.Urp.csproj" />
 </Solution>

@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using SnowSim.Core.Data;
 using SnowSim.Machine;
 using UnityEngine;
 
@@ -22,11 +23,11 @@ namespace SnowSim.Tests.EditMode
         }
 
         [Test]
-        public void Create_HandlebarIsOneMeterAboveGround()
+        public void Create_HandlebarAtStarterSpecHeight()
         {
             var bar = FindDeep(_blower.transform, GreyBoxBlowerFactory.Handlebar);
             Assert.IsNotNull(bar);
-            Assert.AreEqual(1.0f, bar.position.y, 0.05f);
+            Assert.AreEqual(BlowerGeometry.WSnow18D.HandlebarHeight, bar.position.y, 0.01f);
         }
 
         [Test]
